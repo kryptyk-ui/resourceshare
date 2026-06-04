@@ -1,0 +1,2486 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+html,body { width:100vw; height:100vh; background:transparent; overflow:hidden;
+            font-family:'Consolas','Courier New',monospace; font-size:14px; }
+
+#panel {
+    position:fixed; top:60px; left:50%; transform:translateX(-50%);
+    width:860px; min-width:400px; min-height:220px;
+    max-height:calc(100vh - 80px);
+    background:#111; border:1px solid #2a4a2a;
+    border-radius:6px; display:flex; flex-direction:column;
+    box-shadow:0 8px 40px rgba(0,0,0,0.95);
+    overflow:hidden;
+}
+
+/* Draggable header */
+#header {
+    display:flex; align-items:center; gap:8px;
+    padding:6px 10px; background:#0d1a0d;
+    border-bottom:1px solid #1e3a1e; cursor:move; user-select:none; flex-shrink:0;
+}
+#header-title { color:#6c8; font-size:14px; font-weight:bold; flex:1; }
+#close-btn {
+    width:22px; height:22px; border-radius:50%;
+    background:#3a1a1a; border:1px solid #6a2a2a;
+    color:#c55; font-size:14px; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    flex-shrink:0; line-height:1;
+}
+#close-btn:hover { background:#5a1a1a; }
+
+/* Tabs */
+#tabs { display:flex; background:#0d1a0d; border-bottom:1px solid #1e3a1e; flex-shrink:0; }
+.tab {
+    padding:5px 14px; color:#567; cursor:pointer; font-size:12px;
+    border-bottom:2px solid transparent; transition:all 0.15s;
+}
+.tab.active { color:#8d8; border-bottom-color:#4a8a4a; }
+.tab:hover { color:#9df; }
+
+/* Tab content */
+#content { flex:1; overflow:hidden; display:flex; flex-direction:column; min-height:0; }
+.tab-pane { display:none; flex:1; flex-direction:column; overflow:hidden; min-height:0; }
+.tab-pane.active { display:flex; }
+
+/* ── LOG TAB ─────────────────────────────────────────── */
+#log-toolbar {
+    display:flex; align-items:center; gap:6px; padding:4px 8px;
+    background:#0d1a0d; border-bottom:1px solid #1a2a1a; flex-shrink:0;
+}
+#log-filter { flex:1; background:#0a120a; border:1px solid #2a4a2a; color:#9df;
+              padding:3px 6px; border-radius:3px; font-size:12px; font-family:inherit; }
+#log-filter::placeholder { color:#456; }
+#log-pin-label { color:#567; font-size:12px; user-select:none; }
+#log-pin { cursor:pointer; }
+#log-clear { padding:3px 8px; background:#1a1a2a; border:1px solid #3a3a6a; color:#9df;
+             border-radius:3px; cursor:pointer; font-size:12px; margin-left:14px; }
+#log-copy { padding:3px 8px; background:#1a2a1a; border:1px solid #2a4a2a; color:#6c8;
+            border-radius:3px; cursor:pointer; font-size:12px; transition:all 0.12s; }
+#log-copy:hover { background:#1e3a1e; border-color:#4a8a4a; color:#9df; }
+#log-scroll {
+    flex:1; overflow-y:auto; padding:4px 0; min-height:0;
+    scrollbar-width:thin; scrollbar-color:#2a4a2a #0d1a0d;
+}
+.log-line { padding:2px 8px; border-bottom:1px solid #0d180d; display:flex; gap:8px; }
+.log-line:hover { background:#0e1e0e; }
+.log-ts { color:#456; flex-shrink:0; font-size:12px; }
+.log-msg { color:#9ab; word-break:break-all; }
+.log-line.warn .log-msg  { color:#bb8; }
+.log-line.error .log-msg { color:#c66; }
+.log-line.debug .log-msg { color:#567; }
+.log-line.hidden { display:none; }
+
+/* ── CONSOLE TAB ─────────────────────────────────────── */
+#con-help {
+    background:#0a140a; border:1px solid #1e321e; margin:8px; border-radius:4px;
+    padding:8px 10px; color:#567; font-size:12px; line-height:1.6; flex-shrink:0;
+}
+#con-help b { color:#6c8; }
+#con-help code { color:#9df; background:#0d1a0d; padding:0 3px; border-radius:2px; }
+#con-viewid-row { display:flex; gap:6px; padding:0 8px 4px; align-items:center; flex-shrink:0; }
+#con-viewid-label { color:#567; font-size:12px; flex-shrink:0; }
+#con-viewid { flex:1; background:#0a120a; border:1px solid #2a4a2a; color:#9df;
+              padding:3px 6px; border-radius:3px; font-size:12px; font-family:inherit; }
+#con-viewinfo { color:#456; font-size:12px; flex-shrink:0; }
+#con-script-wrap { display:flex; gap:6px; padding:0 8px 6px; flex-shrink:0; }
+#con-script { flex:1; background:#0a120a; border:1px solid #2a4a2a; color:#9df;
+              padding:4px 6px; border-radius:3px; font-size:12px; font-family:inherit;
+              resize:none; height:60px; }
+#con-run { padding:4px 12px; background:#0d200d; border:1px solid #3a6a3a; color:#6d8;
+           border-radius:3px; cursor:pointer; font-size:12px; align-self:flex-end; }
+#con-run:hover { background:#1a3a1a; }
+#con-results {
+    flex:1; overflow-y:auto; padding:4px 8px; min-height:0; border-top:1px solid #1a2a1a;
+    scrollbar-width:thin; scrollbar-color:#2a4a2a #0d1a0d;
+}
+.con-result { padding:3px 0; border-bottom:1px solid #0d180d; font-size:13px; }
+.con-result-ok { color:#9de; }
+.con-result-err { color:#c66; }
+.con-result-ts { color:#456; font-size:11px; }
+
+/* ── DATA TAB ────────────────────────────────────────── */
+#data-subtabs {
+    display:flex; background:#0a140a; border-bottom:1px solid #1a2a1a; flex-shrink:0;
+}
+.data-subtab {
+    padding:4px 14px; background:transparent; border:none; border-bottom:2px solid transparent; user-select:none;
+    color:#567; cursor:pointer; font-size:12px; font-family:inherit;
+}
+.data-subtab.active { color:#8d8; border-bottom-color:#4a8a4a; }
+.data-subtab:hover  { color:#9df; }
+
+#data-cat-groups { background:#0d1a0d; border-bottom:1px solid #1a2a1a; flex-shrink:0; }
+.data-cat-group { display:flex; flex-wrap:wrap; gap:4px; padding:6px 8px; }
+.data-cat-group.hidden { display:none; }
+
+.data-cat-btn {
+    padding:3px 10px; background:#0a150a; border:1px solid #2a4a2a; color:#6a9; user-select:none;
+    border-radius:3px; cursor:pointer; font-size:12px; font-family:inherit; transition:all 0.15s;
+}
+.data-cat-btn:hover   { background:#142014; color:#9df; border-color:#4a7a4a; }
+.data-cat-btn.loading { color:#456; border-color:#1e3a1e; cursor:default; }
+.data-cat-btn.active  { background:#142014; border-color:#4a7a4a; color:#9de; }
+
+#data-lookup-row { display:flex; gap:6px; padding:6px 8px; align-items:center; }
+#data-lookup-row > span  { color:#567; font-size:12px; }
+#data-formid-input {
+    background:#0a120a; border:1px solid #2a4a2a; color:#9df;
+    padding:3px 6px; border-radius:3px; font-size:12px; font-family:inherit; width:110px;
+}
+#data-formid-input::placeholder { color:#456; }
+#data-lookup-btn {
+    padding:3px 10px; background:#0d200d; border:1px solid #3a6a3a; color:#6d8;
+    border-radius:3px; cursor:pointer; font-size:12px; font-family:inherit;
+}
+#data-lookup-btn:hover { background:#1a3a1a; }
+
+#data-refresh-bar {
+    display:flex; align-items:center; gap:4px; padding:3px 8px;
+    background:#0a140a; border-bottom:1px solid #1a2a1a; flex-shrink:0;
+}
+#data-refresh-bar > span { color:#567; font-size:11px; margin-right:2px; }
+.refresh-pill {
+    padding:1px 8px; background:#0a150a; border:1px solid #2a4a2a; color:#6a9;
+    border-radius:10px; cursor:pointer; font-size:11px; font-family:inherit;
+}
+.refresh-pill.active { border-color:#4a8a4a; background:#0d200d; color:#9de; }
+.refresh-pill:hover   { border-color:#4a7a4a; color:#9df; }
+
+#data-filter-row {
+    display:flex; gap:6px; padding:4px 8px; align-items:center; flex-shrink:0;
+}
+#data-filter {
+    flex:1; background:#0a120a; border:1px solid #2a4a2a; color:#9df;
+    padding:3px 6px; border-radius:3px; font-size:12px; font-family:inherit;
+}
+#data-filter::placeholder { color:#456; }
+#data-copy {
+    padding:3px 8px; background:#1a2a1a; border:1px solid #2a4a2a; color:#6c8;
+    border-radius:3px; cursor:pointer; font-size:12px; transition:all 0.12s;
+}
+#data-copy:hover { background:#1e3a1e; border-color:#4a8a4a; color:#9df; }
+#data-label { color:#456; font-size:11px; }
+#data-scroll {
+    flex:1; overflow-y:auto; padding:0; min-height:0;
+    scrollbar-width:thin; scrollbar-color:#2a4a2a #0d1a0d;
+}
+#data-grid { padding:0; }
+
+.previs-scan-summary {
+    padding:4px 10px; color:#567; font-size:11px;
+    background:#0a140a; border-bottom:1px solid #1a2a1a; flex-shrink:0;
+}
+
+/* Previs severity (By Plugin card left border) */
+.card.sev-hi  { border-left:3px solid #f85149; }
+.card.sev-mid { border-left:3px solid #d29922; }
+.card.sev-lo  { border-left:3px solid #3fb950; }
+
+/* Worldspace filter bar */
+#previs-ws-filter {
+    display:none; align-items:center; gap:4px; flex-wrap:wrap; padding:3px 8px;
+    background:#0a140a; border-bottom:1px solid #1a2a1a; flex-shrink:0;
+}
+
+/* Conflict matrix rows */
+.matrix-row {
+    display:flex; align-items:center; gap:6px; padding:5px 10px;
+    border-bottom:1px solid #0d180d; font-family:'Times New Roman',serif;
+}
+.matrix-row:hover { background:#0e1e0e; }
+.matrix-count   { min-width:34px; color:#f85149; font-size:13px; text-align:right; flex-shrink:0; font-weight:bold; }
+.matrix-sep     { color:#8b949e; font-size:12px; flex-shrink:0; }
+.matrix-plugins { color:#c9d1d9; flex:1; min-width:0; font-size:13px; }
+
+.prop-table { width:100%; border-collapse:collapse; }
+.prop-row td { padding:3px 10px; border-bottom:1px solid #0d180d; }
+.prop-row:nth-child(even) td { background:#0d180d; }
+.prop-row:hover td { background:#0e200e; }
+.prop-key      { color:#6c8; width:45%; font-size:12px; }
+.prop-val-str  { color:#9de; font-size:12px; word-break:break-all; }
+.prop-val-num  { color:#c9a; font-size:12px; }
+.prop-val-bool { color:#ca8; font-size:12px; }
+.prop-val-null { color:#567; font-size:12px; font-style:italic; }
+.prop-section td {
+    color:#567; font-size:10px; padding:4px 10px; letter-spacing:.5px;
+    text-transform:uppercase; background:#0d1a0d !important;
+}
+.data-placeholder { color:#8b949e; padding:10px 8px; font-size:13px; font-family:'Times New Roman',serif; }
+
+/* ── CARD RENDERER (DATA tab) ────────────────────────── */
+#data-grid { font-family:'Times New Roman',Times,serif; background:#0d1117; }
+
+.card { border:1px solid #30363d; border-radius:4px; margin:3px 6px 2px; background:#161b22; overflow:hidden; }
+.card-hdr { display:flex; align-items:center; gap:8px; padding:6px 10px; cursor:pointer; user-select:none; border-bottom:1px solid transparent; }
+.card-hdr:hover { background:#1c2128; }
+.card.open .card-hdr { border-bottom-color:#30363d; background:#1c2128; }
+.card-chevron { color:#8b949e; font-size:11px; flex-shrink:0; }
+.card-name  { color:#58a6ff; font-weight:bold; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.card-muted { color:#8b949e; font-size:12px; flex-shrink:0; }
+
+.c-pill { display:inline-block; padding:1px 7px; border-radius:10px; font-size:11px; flex-shrink:0; font-family:'Times New Roman',serif; }
+.c-pill.combat { background:#3d1f1f; color:#f85149; border:1px solid #6e2c2c; }
+.c-pill.idle   { background:#1c2128; color:#8b949e; border:1px solid #30363d; }
+.c-pill.ess    { background:#1a2a1a; color:#3fb950; border:1px solid #2a4a2a; }
+.c-pill.prot   { background:#1a1f2a; color:#79c0ff; border:1px solid #2a3a4a; }
+.c-pill.esm    { background:#2a1f3d; color:#d2a8ff; border:1px solid #4a3a6a; }
+.c-pill.esp    { background:#1c2128; color:#8b949e; border:1px solid #30363d; }
+.c-pill.esl    { background:#1a2a2a; color:#79c0ff; border:1px solid #2a4a4a; }
+.c-pill.float-t { background:#1a2020; color:#56d364; border:1px solid #2a4a3a; }
+.c-pill.int-t   { background:#1a1f2a; color:#79c0ff; border:1px solid #2a3a4a; }
+.c-pill.str-t   { background:#2a2014; color:#e3b341; border:1px solid #4a3a2a; }
+.c-pill.bool-t  { background:#1a2a1a; color:#3fb950; border:1px solid #2a4a2a; }
+
+.c-hbar { display:inline-block; width:44px; height:5px; background:#21262d; border-radius:2px; vertical-align:middle; position:relative; overflow:hidden; flex-shrink:0; }
+.c-hbar-fill { position:absolute; left:0; top:0; height:100%; border-radius:2px; }
+.c-hbar-fill.hi  { background:#3fb950; }
+.c-hbar-fill.mid { background:#d29922; }
+.c-hbar-fill.lo  { background:#f85149; }
+
+.card-body { display:none; padding:8px 10px 10px; }
+.card.open .card-body { display:block; }
+
+.c-fields { display:grid; grid-template-columns:1fr 1fr; gap:1px 14px; }
+.c-field  { display:flex; gap:6px; padding:3px 0; border-bottom:1px solid #21262d; align-items:baseline; }
+.c-field.full { grid-column:1/-1; }
+.c-fk { color:#8b949e; font-size:12px; min-width:96px; flex-shrink:0; }
+.c-fv { font-size:13px; word-break:break-all; }
+.c-fv.num    { color:#79c0ff; }
+.c-fv.str    { color:#e6edf3; }
+.c-fv.bool-t { color:#3fb950; }
+.c-fv.bool-f { color:#8b949e; }
+.c-fv.id     { color:#8b949e; font-size:11px; font-style:italic; }
+.c-sec { grid-column:1/-1; color:#8b949e; font-size:10px; letter-spacing:.8px; text-transform:uppercase; padding:5px 0 2px; border-bottom:1px solid #21262d; margin-top:2px; }
+
+/* Single always-open card */
+.single-card { border:1px solid #30363d; border-radius:4px; margin:3px 6px; background:#161b22; overflow:hidden; }
+.single-card > .card-hdr { background:#1c2128; border-bottom:1px solid #30363d; border-left:3px solid #58a6ff; cursor:default; }
+.single-card > .card-hdr:hover { background:#1c2128; }
+.single-card > .card-body { display:block; }
+
+/* SPECIAL boxes */
+.special-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; grid-column:1/-1; margin:4px 0; }
+.sp-box   { background:#0d1117; border:1px solid #21262d; border-radius:3px; padding:4px 2px; text-align:center; }
+.sp-label { color:#8b949e; font-size:9px; letter-spacing:.5px; text-transform:uppercase; display:block; }
+.sp-val   { color:#79c0ff; font-size:15px; font-weight:bold; display:block; }
+
+/* Resistance row */
+.resist-row { display:flex; gap:5px; flex-wrap:wrap; grid-column:1/-1; margin:4px 0; }
+.res-box   { background:#0d1117; border:1px solid #21262d; border-radius:3px; padding:4px 6px; flex:1; min-width:56px; text-align:center; }
+.res-label { color:#8b949e; font-size:9px; letter-spacing:.5px; text-transform:uppercase; display:block; }
+.res-val   { font-size:13px; display:block; }
+.res-val.dmg { color:#f85149; }
+.res-val.poi { color:#d29922; }
+.res-val.abs { color:#d2a8ff; }
+
+/* Bar fields */
+.c-bar-wrap { display:flex; align-items:center; gap:5px; }
+.c-bar { display:inline-block; width:54px; height:5px; background:#21262d; border-radius:2px; overflow:hidden; flex-shrink:0; }
+.c-bar-fill { height:100%; border-radius:2px; }
+.c-bar-fill.hp    { background:#3fb950; }
+.c-bar-fill.hp-m  { background:#d29922; }
+.c-bar-fill.hp-lo { background:#f85149; }
+.c-bar-fill.ap    { background:#58a6ff; }
+.c-bar-fill.xp    { background:#8957e5; }
+.c-bar-fill.carry { background:#d29922; }
+
+/* Card toolbar */
+.card-toolbar { display:flex; gap:6px; align-items:center; padding:4px 8px 2px; font-family:'Times New Roman',serif; }
+.card-toolbar span { color:#8b949e; font-size:12px; }
+.c-tbtn { padding:2px 8px; background:#21262d; border:1px solid #30363d; color:#c9d1d9; border-radius:3px; cursor:pointer; font-size:12px; font-family:'Times New Roman',serif; user-select:none; }
+.c-tbtn:hover { background:#30363d; }
+
+/* ── OVERVIEW TAB ───────────────────────────────────── */
+#overview-bar {
+    display:flex; align-items:center; gap:6px; padding:5px 8px;
+    background:#0a140a; border-bottom:1px solid #1a2a1a; flex-shrink:0;
+}
+#overview-bar span { color:#567; font-size:11px; flex:1; }
+#overview-bar-time { color:#6c8; font-size:12px; font-weight:bold; }
+#overview-rescan {
+    padding:2px 9px; background:#0d200d; border:1px solid #3a6a3a; color:#6d8;
+    border-radius:3px; cursor:pointer; font-size:12px; font-family:inherit; transition:all 0.12s;
+}
+#overview-rescan:hover { background:#1a3a1a; color:#9df; border-color:#4a8a4a; }
+#overview-scroll {
+    flex:1; overflow-y:auto; padding:6px 8px 10px; min-height:0;
+    scrollbar-width:thin; scrollbar-color:#2a4a2a #0d1a0d;
+}
+.ov-section {
+    background:#161b22; border:1px solid #30363d; border-radius:4px;
+    margin-bottom:6px; overflow:hidden;
+}
+.ov-title {
+    background:#0d1117; color:#8b949e; font-size:10px; letter-spacing:1px;
+    text-transform:uppercase; padding:4px 10px; border-bottom:1px solid #21262d;
+}
+.ov-fields { display:grid; grid-template-columns:1fr 1fr; gap:1px 0; }
+.ov-field {
+    display:flex; gap:6px; padding:4px 10px; border-bottom:1px solid #0d1117;
+    align-items:baseline; font-family:'Times New Roman',serif;
+}
+.ov-field.full { grid-column:1/-1; }
+.ov-field:last-child { border-bottom:none; }
+.ov-key { color:#8b949e; font-size:12px; min-width:84px; flex-shrink:0; }
+.ov-val { color:#e6edf3; font-size:13px; word-break:break-all; }
+.ov-val.num { color:#79c0ff; }
+.ov-val.dim { color:#8b949e; font-size:11px; }
+.ov-badge {
+    display:inline-block; padding:1px 7px; border-radius:10px;
+    font-size:11px; margin-left:6px; font-family:'Times New Roman',serif;
+}
+.ov-badge.interior { background:#1a1f2a; color:#79c0ff; border:1px solid #2a3a4a; }
+.ov-badge.exterior { background:#1a2a1a; color:#3fb950; border:1px solid #2a4a2a; }
+.ov-actors { padding:0; }
+.ov-actor-row {
+    display:flex; align-items:center; gap:8px; padding:4px 10px;
+    border-bottom:1px solid #0d1117; font-family:'Times New Roman',serif;
+}
+.ov-actor-row:last-child { border-bottom:none; }
+.ov-actor-row:hover { background:#1c2128; }
+.ov-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+.ov-dot.combat   { background:#f85149; }
+.ov-dot.idle     { background:#3fb950; }
+.ov-dot.essential{ background:#79c0ff; }
+.ov-dot.protected{ background:#d2a8ff; }
+.ov-actor-name { flex:1; color:#c9d1d9; font-size:13px; }
+.ov-actor-dist { color:#8b949e; font-size:11px; min-width:52px; text-align:right; }
+#overview-placeholder { color:#8b949e; padding:16px 12px; font-size:13px; font-family:'Times New Roman',serif; }
+
+/* ── VIEWS TAB ───────────────────────────────────────── */
+#views-toolbar {
+    display:flex; align-items:center; gap:6px; padding:6px 8px;
+    background:#0d1a0d; border-bottom:1px solid #1a2a1a; flex-shrink:0;
+}
+#views-toolbar span { color:#567; font-size:12px; flex:1; }
+#views-refresh { padding:3px 10px; background:#0d200d; border:1px solid #3a6a3a; color:#6d8;
+                 border-radius:3px; cursor:pointer; font-size:12px; font-family:inherit; }
+#views-refresh:hover { background:#1a3a1a; }
+#views-scroll {
+    flex:1; overflow-y:auto; padding:6px 8px; min-height:0;
+    scrollbar-width:thin; scrollbar-color:#2a4a2a #0d1a0d;
+}
+.view-row {
+    display:flex; align-items:center; gap:10px; user-select:none;
+    padding:6px 8px; border-bottom:1px solid #0d180d;
+}
+.view-row:hover { background:#0e1e0e; }
+.view-name { color:#6c8; flex-shrink:0; min-width:120px; }
+.view-id   { color:#9df; font-size:13px; flex:1; }
+.view-copy { padding:2px 8px; background:#1a2a1a; border:1px solid #2a4a2a; color:#9ab;
+             border-radius:3px; cursor:pointer; font-size:12px; font-family:inherit; transition:all 0.12s; }
+.view-copy:hover { background:#1e3a1e; border-color:#4a8a4a; color:#9df; }
+.view-use  { padding:2px 8px; background:#0d1a1a; border:1px solid #2a4a4a; color:#79a;
+             border-radius:3px; cursor:pointer; font-size:12px; font-family:inherit; margin-left:4px; }
+.view-use:hover { color:#adf; }
+#views-hint { color:#456; font-size:12px; padding:10px 8px; }
+
+/* ── Resize handle ───────────────────────────────────── */
+#resize-handle {
+    position:absolute; bottom:0; right:0;
+    width:18px; height:18px; cursor:se-resize; z-index:10; flex-shrink:0;
+    background:linear-gradient(135deg, transparent 40%, #2a4a2a 40%, #2a4a2a 55%, transparent 55%,
+               transparent 65%, #2a4a2a 65%, #2a4a2a 80%, transparent 80%);
+    opacity:0.6;
+}
+#resize-handle:hover { opacity:1; }
+
+/* Scrollbars */
+::-webkit-scrollbar { width:6px; }
+::-webkit-scrollbar-track { background:#0d1a0d; }
+::-webkit-scrollbar-thumb { background:#2a4a2a; border-radius:3px; }
+</style>
+</head>
+<body>
+<div id="panel">
+  <div id="header">
+    <span id="header-title">≡ PrismaDebugger</span>
+    <span id="close-btn" onclick="prismaDebugToggle('')">✕</span>
+  </div>
+
+  <div id="tabs">
+    <div class="tab active" onclick="switchTab('log')">Logs</div>
+    <div class="tab" onclick="switchTab('console')">Console</div>
+    <div class="tab" onclick="switchTab('data')">Game Data</div>
+    <div class="tab" onclick="switchTab('overview')">Overview</div>
+    <div class="tab" onclick="switchTab('views')">Views</div>
+    <div class="tab" onclick="switchTab('levelist')">Lev. Lists</div>
+  </div>
+
+  <div id="content">
+
+    <!-- LOG -->
+    <div class="tab-pane active" id="pane-log">
+      <div id="log-toolbar">
+        <input id="log-filter" type="text" placeholder="filter…" oninput="applyFilter()">
+        <label id="log-pin-label"><input type="checkbox" id="log-pin" checked> Pin</label>
+        <button id="log-clear" onclick="clearLogs()">Clear</button>
+        <button id="log-copy" onclick="copyLogs(this)">Copy</button>
+      </div>
+      <div id="log-scroll"></div>
+    </div>
+
+    <!-- CONSOLE -->
+    <div class="tab-pane" id="pane-console">
+      <div id="con-help">
+        <b>JS Console</b> — runs JavaScript on any PrismaUI view.<br>
+        • <b>View ID</b>: leave blank to run on this panel. Enter a numeric ID from the Views tab to target another view.<br>
+        • <b>Script</b>: any JS expression or statement. Multi-line OK. <code>Ctrl+Enter</code> to run.
+      </div>
+      <div id="con-viewid-row">
+        <span id="con-viewid-label">View ID:</span>
+        <input id="con-viewid" type="text" placeholder="(blank = this panel)">
+        <span id="con-viewinfo">Panel: <span id="self-view-id">?</span></span>
+      </div>
+      <div id="con-script-wrap">
+        <textarea id="con-script" placeholder="Enter JS expression or statement…"></textarea>
+        <button id="con-run" onclick="runConsole()">Run</button>
+      </div>
+      <div id="con-results"></div>
+    </div>
+
+    <!-- DATA -->
+    <div class="tab-pane" id="pane-data">
+
+      <!-- Sub-tab bar -->
+      <div id="data-subtabs">
+        <button class="data-subtab active" onclick="switchDataSubtab('player')">Player</button>
+        <button class="data-subtab" onclick="switchDataSubtab('world')">World</button>
+        <button class="data-subtab" onclick="switchDataSubtab('mods')">Mods</button>
+        <button class="data-subtab" onclick="switchDataSubtab('lookup')">Lookup</button>
+      </div>
+
+      <!-- Category button groups -->
+      <div id="data-cat-groups">
+        <div class="data-cat-group" id="catgrp-player">
+          <button class="data-cat-btn" data-cat="player"     onclick="requestData('player')">Player Stats</button>
+          <button class="data-cat-btn" data-cat="allav"      onclick="requestData('allav')">Actor Values</button>
+          <button class="data-cat-btn" data-cat="equipped"   onclick="requestData('equipped')">Equipped</button>
+          <button class="data-cat-btn" data-cat="inventory"  onclick="requestData('inventory')">Inventory</button>
+          <button class="data-cat-btn" data-cat="perks"      onclick="requestData('perks')">Perks</button>
+          <button class="data-cat-btn" data-cat="effects"    onclick="requestData('effects')">Active Effects</button>
+          <button class="data-cat-btn" data-cat="powerarmor" onclick="requestData('powerarmor')">Power Armor</button>
+          <button class="data-cat-btn" data-cat="scripts"    onclick="requestData('scripts')">Scripts</button>
+          <button class="data-cat-btn" data-cat="crosshair"  onclick="requestData('crosshair')">Console Pick</button>
+          <button class="data-cat-btn" data-cat="damage"     onclick="requestData('damage')">Damage</button>
+        </div>
+        <div class="data-cat-group hidden" id="catgrp-world">
+          <button class="data-cat-btn" data-cat="location"  onclick="requestData('location')">Location</button>
+          <button class="data-cat-btn" data-cat="world"     onclick="requestData('world')">World/Time</button>
+          <button class="data-cat-btn" data-cat="weather"   onclick="requestData('weather')">Weather</button>
+          <button class="data-cat-btn" data-cat="cellrefs"  onclick="requestData('cellrefs')">Cell Refs</button>
+          <button class="data-cat-btn" data-cat="nearby"    onclick="requestData('nearby')">Nearby Actors</button>
+          <button class="data-cat-btn" data-cat="previs"    onclick="requestData('previs')">Previs Conflicts</button>
+        </div>
+        <div class="data-cat-group hidden" id="catgrp-mods">
+          <button class="data-cat-btn" data-cat="factions"  onclick="requestData('factions')">Factions</button>
+          <button class="data-cat-btn" data-cat="quests"    onclick="requestData('quests')">Quests</button>
+          <button class="data-cat-btn" data-cat="globals"   onclick="requestData('globals')">Globals</button>
+          <button class="data-cat-btn" data-cat="loadorder"  onclick="requestData('loadorder')">Load Order</button>
+          <button class="data-cat-btn" data-cat="mapmarkers" onclick="requestData('mapmarkers')">Map Markers</button>
+          <button class="data-cat-btn" data-cat="gmst"       onclick="requestData('gmst')">GMST</button>
+        </div>
+        <div class="data-cat-group hidden" id="catgrp-lookup">
+          <div id="data-lookup-row">
+            <span>FormID:</span>
+            <input id="data-formid-input" type="text" placeholder="0001A4B0" maxlength="8"
+                   onkeydown="if(event.key==='Enter')requestFormLookup()">
+            <button id="data-lookup-btn" onclick="requestFormLookup()">Look Up</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Previs toggle (visible only when previs category is active) -->
+      <div id="previs-toggle" style="display:none; align-items:center; gap:6px; padding:4px 8px;
+           background:#0a140a; border-bottom:1px solid #1a2a1a; flex-shrink:0;">
+        <span style="color:#567; font-size:11px;">View:</span>
+        <button class="refresh-pill active" id="ptgl-plugin"  onclick="switchPrevisView('byPlugin')">By Plugin</button>
+        <button class="refresh-pill"        id="ptgl-cell"    onclick="switchPrevisView('byCell')">By Cell</button>
+        <button class="refresh-pill"        id="ptgl-current" onclick="switchPrevisView('current')">Current Cell</button>
+        <button class="refresh-pill"        id="ptgl-matrix"  onclick="switchPrevisView('matrix')">Matrix</button>
+        <span id="previs-summary" style="color:#456; font-size:11px; margin-left:8px; flex:1;"></span>
+        <button class="refresh-pill" id="previs-export-btn" onclick="previsExport()" style="margin-left:4px;" title="Export to Data/PrismaUI_F4/previs_report.json">Export</button>
+        <button class="refresh-pill" onclick="previsRescan()" style="margin-left:4px;">↺ Re-scan</button>
+      </div>
+      <!-- Worldspace filter (visible only in By Cell view) -->
+      <div id="previs-ws-filter"></div>
+
+      <!-- Auto-refresh bar -->
+      <div id="data-refresh-bar">
+        <span>Auto-refresh:</span>
+        <button class="refresh-pill" data-ms="1000" onclick="setRefresh(1000)">1s</button>
+        <button class="refresh-pill" data-ms="2000" onclick="setRefresh(2000)">2s</button>
+        <button class="refresh-pill active" data-ms="5000" onclick="setRefresh(5000)">5s</button>
+        <button class="refresh-pill" data-ms="0" onclick="setRefresh(0)">Off</button>
+      </div>
+
+      <!-- Filter row -->
+      <div id="data-filter-row">
+        <input id="data-filter" type="text" placeholder="filter keys/values…" oninput="applyDataFilter()">
+        <button id="data-copy" onclick="copyData(this)">Copy</button>
+        <span id="data-label"></span>
+      </div>
+
+      <!-- Property grid -->
+      <div id="data-scroll">
+        <div id="data-grid">
+          <p class="data-placeholder">Select a category to query live game data.</p>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- OVERVIEW -->
+    <div class="tab-pane" id="pane-overview">
+      <div id="overview-bar">
+        <span>Live world state — <span id="overview-bar-time">--:-- --</span></span>
+        <button id="overview-rescan" onclick="overviewRescan()">↺ Refresh</button>
+      </div>
+      <div id="overview-scroll">
+        <div id="overview-placeholder">Opening tab… fetching world state.</div>
+      </div>
+    </div>
+
+    <!-- VIEWS -->
+    <div class="tab-pane" id="pane-views">
+      <div id="views-toolbar">
+        <span>Active PrismaUI views — copy ID to use in Console tab</span>
+        <button id="views-refresh" onclick="refreshViews()">Refresh</button>
+      </div>
+      <div id="views-scroll">
+        <div id="views-hint">Press Refresh to load view list.</div>
+      </div>
+    </div>
+
+    <!-- LEVELED LISTS -->
+    <div class="tab-pane" id="pane-levelist">
+      <div id="ll-subtabs" style="display:flex;background:#0a140a;border-bottom:1px solid #1a2a1a;flex-shrink:0;">
+        <button class="data-subtab active" id="llst-browse" onclick="switchLLSubtab('browse')">Browse</button>
+        <button class="data-subtab" id="llst-find"   onclick="switchLLSubtab('find')">Find Form</button>
+        <button class="data-subtab" id="llst-refs"   onclick="switchLLSubtab('refs')">Refs</button>
+        <button class="data-subtab" id="llst-chain"  onclick="switchLLSubtab('chain')">Chain</button>
+        <button class="data-subtab" id="llst-robco"  onclick="switchLLSubtab('robco')">RobCo</button>
+      </div>
+      <!-- Browse toolbar -->
+      <div id="ll-toolbar" style="display:flex;align-items:center;gap:6px;padding:5px 8px;background:#0a140a;border-bottom:1px solid #1a2a1a;flex-shrink:0;">
+        <input id="ll-filter" type="text" placeholder="filter editorID / name / plugin…"
+               style="flex:1;background:#0a120a;border:1px solid #2a4a2a;color:#9df;padding:3px 6px;border-radius:3px;font-size:12px;font-family:inherit;"
+               oninput="applyLLFilter()">
+        <label style="color:#567;font-size:12px;user-select:none;white-space:nowrap;cursor:pointer;">
+          <input type="checkbox" id="ll-conflicts-only" onchange="applyLLFilter()"> Conflicts
+        </label>
+        <label style="color:#567;font-size:12px;user-select:none;white-space:nowrap;cursor:pointer;">
+          <input type="checkbox" id="ll-empty-only" onchange="applyLLFilter()"> Empty
+        </label>
+        <button class="refresh-pill" onclick="loadLeveledLists()">↺ Scan</button>
+        <button class="refresh-pill" id="ll-export-btn" onclick="exportLeveledLists()" title="Export full LL data to Data/PrismaUI_F4/levelist_report.json">Export</button>
+        <span id="ll-summary" style="color:#456;font-size:11px;white-space:nowrap;"></span>
+      </div>
+      <!-- Type filter + sim level -->
+      <div id="ll-type-bar" style="display:flex;align-items:center;gap:4px;padding:3px 8px;background:#0a140a;border-bottom:1px solid #1a2a1a;flex-shrink:0;flex-wrap:wrap;">
+        <span style="color:#567;font-size:11px;">Type:</span>
+        <button class="refresh-pill active" id="ll-type-all"  onclick="setLLTypeFilter('all')">All</button>
+        <button class="refresh-pill"        id="ll-type-lvli" onclick="setLLTypeFilter('LVLI')">Items (LVLI)</button>
+        <button class="refresh-pill"        id="ll-type-lvln" onclick="setLLTypeFilter('LVLN')">NPCs (LVLN)</button>
+        <button class="refresh-pill"        id="ll-type-lvsp" onclick="setLLTypeFilter('LVSP')">Spells (LVSP)</button>
+        <span style="color:#1e3a1e;font-size:11px;margin:0 2px;">│</span>
+        <span style="color:#567;font-size:11px;">Sim Lvl:</span>
+        <input id="ll-sim-level" type="number" min="1" max="200" placeholder="—"
+               style="width:52px;background:#0a120a;border:1px solid #2a4a2a;color:#9df;padding:2px 4px;border-radius:3px;font-size:12px;font-family:inherit;"
+               oninput="updateLLSim()">
+      </div>
+      <!-- Category filter -->
+      <div id="ll-cat-bar" style="display:flex;align-items:center;gap:4px;padding:3px 8px;background:#0a140a;border-bottom:1px solid #1a2a1a;flex-shrink:0;flex-wrap:wrap;overflow-x:auto;">
+        <span style="color:#567;font-size:11px;">Cat:</span>
+        <button class="refresh-pill active" id="ll-cat-all"          onclick="setLLCatFilter('all')">All</button>
+        <button class="refresh-pill"        id="ll-cat-weapons"       onclick="setLLCatFilter('Weapons')">Weapons</button>
+        <button class="refresh-pill"        id="ll-cat-armor"         onclick="setLLCatFilter('Armor')">Armor</button>
+        <button class="refresh-pill"        id="ll-cat-ammo"          onclick="setLLCatFilter('Ammo')">Ammo</button>
+        <button class="refresh-pill"        id="ll-cat-chems"         onclick="setLLCatFilter('Chems/Aid')">Chems/Aid</button>
+        <button class="refresh-pill"        id="ll-cat-misc"          onclick="setLLCatFilter('Junk/Misc')">Junk/Misc</button>
+        <button class="refresh-pill"        id="ll-cat-collectibles"  onclick="setLLCatFilter('Collectibles')">Collectibles</button>
+        <button class="refresh-pill"        id="ll-cat-npcs"          onclick="setLLCatFilter('NPCs')">NPCs</button>
+        <button class="refresh-pill"        id="ll-cat-spells"        onclick="setLLCatFilter('Spells')">Spells</button>
+        <button class="refresh-pill"        id="ll-cat-nested"        onclick="setLLCatFilter('Nested')">Nested</button>
+        <button class="refresh-pill"        id="ll-cat-mixed"         onclick="setLLCatFilter('Mixed')">Mixed</button>
+        <button class="refresh-pill"        id="ll-cat-empty"         onclick="setLLCatFilter('Empty')">Empty</button>
+      </div>
+      <!-- Find Form toolbar -->
+      <div id="ll-find-bar" style="display:none;align-items:center;gap:6px;padding:5px 8px;background:#0a140a;border-bottom:1px solid #1a2a1a;flex-shrink:0;">
+        <span style="color:#567;font-size:12px;">FormID:</span>
+        <input id="ll-find-input" type="text" placeholder="0001A4B0" maxlength="8"
+               style="background:#0a120a;border:1px solid #2a4a2a;color:#9df;padding:3px 6px;border-radius:3px;font-size:12px;font-family:inherit;width:110px;"
+               onkeydown="if(event.key==='Enter')doFindFormInLLs()">
+        <button class="refresh-pill" onclick="doFindFormInLLs()">Find</button>
+        <span id="ll-find-summary" style="color:#456;font-size:11px;"></span>
+      </div>
+      <!-- Refs toolbar -->
+      <div id="ll-refs-bar" style="display:none;align-items:center;gap:6px;padding:5px 8px;background:#0a140a;border-bottom:1px solid #1a2a1a;flex-shrink:0;">
+        <span style="color:#567;font-size:12px;">FormID:</span>
+        <input id="ll-refs-input" type="text" placeholder="0001A4B0" maxlength="8"
+               style="background:#0a120a;border:1px solid #2a4a2a;color:#9df;padding:3px 6px;border-radius:3px;font-size:12px;font-family:inherit;width:110px;"
+               onkeydown="if(event.key==='Enter')loadLLRefs()">
+        <button class="refresh-pill" onclick="loadLLRefs()">Find Refs</button>
+        <span id="ll-refs-summary" style="color:#456;font-size:11px;"></span>
+      </div>
+      <!-- Chain toolbar -->
+      <div id="ll-chain-bar" style="display:none;align-items:center;gap:6px;padding:5px 8px;background:#0a140a;border-bottom:1px solid #1a2a1a;flex-shrink:0;">
+        <span style="color:#567;font-size:12px;">LL FormID:</span>
+        <input id="ll-chain-input" type="text" placeholder="0001A4B0" maxlength="8"
+               style="background:#0a120a;border:1px solid #2a4a2a;color:#9df;padding:3px 6px;border-radius:3px;font-size:12px;font-family:inherit;width:110px;"
+               onkeydown="if(event.key==='Enter')loadLLChain()">
+        <button class="refresh-pill" onclick="loadLLChain()">Resolve Chain</button>
+        <span style="color:#456;font-size:11px;">max 5 levels deep</span>
+        <span id="ll-chain-summary" style="color:#456;font-size:11px;"></span>
+      </div>
+      <!-- RobCo toolbar -->
+      <div id="ll-robco-bar" style="display:none;align-items:center;gap:6px;padding:5px 8px;background:#0a140a;border-bottom:1px solid #1a2a1a;flex-shrink:0;">
+        <button class="refresh-pill" onclick="loadRobCoPatches()">↺ Load RobCo Logs</button>
+        <span id="ll-robco-summary" style="color:#456;font-size:11px;"></span>
+      </div>
+      <!-- Shared scroll/grid -->
+      <div id="ll-scroll" style="flex:1;overflow-y:auto;min-height:0;scrollbar-width:thin;scrollbar-color:#2a4a2a #0d1a0d;">
+        <div id="ll-grid">
+          <p class="data-placeholder">Click ↺ Scan to load all leveled lists.</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div id="resize-handle"></div>
+</div>
+
+<script>
+// ── Panel drag ─────────────────────────────────────────────────────────────
+const panel = document.getElementById('panel');
+const header = document.getElementById('header');
+let dragging = false, dx = 0, dy = 0;
+
+header.addEventListener('mousedown', e => {
+    if (e.target.id === 'close-btn') return;
+    dragging = true;
+    const r = panel.getBoundingClientRect();
+    dx = e.clientX - r.left; dy = e.clientY - r.top;
+    e.preventDefault();
+});
+document.addEventListener('mousemove', e => {
+    if (resizing) { doResize(e); return; }
+    if (!dragging) return;
+    let nx = e.clientX - dx, ny = e.clientY - dy;
+    nx = Math.max(0, Math.min(nx, window.innerWidth  - panel.offsetWidth));
+    ny = Math.max(0, Math.min(ny, window.innerHeight - panel.offsetHeight));
+    panel.style.left = nx + 'px'; panel.style.top = ny + 'px';
+    panel.style.transform = 'none';
+});
+document.addEventListener('mouseup', () => { dragging = false; resizing = false; });
+
+// ── Panel resize ───────────────────────────────────────────────────────────
+const resizeHandle = document.getElementById('resize-handle');
+let resizing = false, resizeStartX = 0, resizeStartY = 0, resizeW = 0, resizeH = 0;
+
+resizeHandle.addEventListener('mousedown', e => {
+    resizing = true;
+    resizeStartX = e.clientX; resizeStartY = e.clientY;
+    resizeW = panel.offsetWidth; resizeH = panel.offsetHeight;
+    e.preventDefault(); e.stopPropagation();
+});
+
+function doResize(e) {
+    const dw = e.clientX - resizeStartX;
+    const dh = e.clientY - resizeStartY;
+    const newW = Math.max(400, resizeW + dw);
+    const newH = Math.max(220, resizeH + dh);
+    panel.style.width  = newW + 'px';
+    panel.style.maxHeight = newH + 'px';
+    panel.style.height = newH + 'px';
+}
+
+// ── ESC to close ───────────────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); prismaDebugToggle(''); }
+    if (e.key === 'Enter' && e.ctrlKey && document.activeElement.id === 'con-script') {
+        e.preventDefault(); runConsole();
+    }
+    if (e.key === 'F2') { e.preventDefault(); requestData('crosshair'); }
+});
+
+// ── Tabs ───────────────────────────────────────────────────────────────────
+const TAB_NAMES = ['log', 'console', 'data', 'overview', 'views', 'levelist'];
+function switchTab(name) {
+    document.querySelectorAll('.tab').forEach((t, i) =>
+        t.classList.toggle('active', TAB_NAMES[i] === name));
+    document.querySelectorAll('.tab-pane').forEach(p =>
+        p.classList.toggle('active', p.id === 'pane-' + name));
+    if (name === 'overview') startOverviewRefresh();
+    else stopOverviewRefresh();
+}
+
+// ── LOG TAB ────────────────────────────────────────────────────────────────
+const logScroll = document.getElementById('log-scroll');
+const logFilter = document.getElementById('log-filter');
+const logPin    = document.getElementById('log-pin');
+let rawLogs = [];
+const MAX_LOG_LINES = 2000;
+
+function makeLogLine(entry) {
+    const el = document.createElement('div');
+    el.className = 'log-line ' + (entry.level || 'info');
+    el.innerHTML = '<span class="log-ts">' + (entry.ts||'') + '</span>' +
+                   '<span class="log-msg">' + escapeHtml(entry.msg||'') + '</span>';
+    el.dataset.text = (entry.ts||'') + ' ' + (entry.msg||'');
+    return el;
+}
+
+function applyFilter() {
+    const q = logFilter.value.toLowerCase();
+    logScroll.querySelectorAll('.log-line').forEach(el =>
+        el.classList.toggle('hidden', q && !el.dataset.text.toLowerCase().includes(q)));
+}
+
+
+
+
+
+
+
+function appendLogEntry(entry) {
+    rawLogs.push(entry);
+    if (rawLogs.length > MAX_LOG_LINES) {
+        rawLogs.shift();
+        const first = logScroll.querySelector('.log-line');
+        if (first) first.remove();
+    }
+    const el = makeLogLine(entry);
+    const q = logFilter.value.toLowerCase();
+    if (q && !el.dataset.text.toLowerCase().includes(q)) el.classList.add('hidden');
+    logScroll.appendChild(el);
+    if (logPin.checked) logScroll.scrollTop = logScroll.scrollHeight;
+}
+
+function bulkLog(jsonArr) {
+    let arr;
+    try { arr = JSON.parse(jsonArr); } catch(e) { return; }
+    if (!Array.isArray(arr)) return;
+    const frag = document.createDocumentFragment();
+    const q = logFilter.value.toLowerCase();
+    arr.forEach(entry => {
+        rawLogs.push(entry);
+        const el = makeLogLine(entry);
+        if (q && !el.dataset.text.toLowerCase().includes(q)) el.classList.add('hidden');
+        frag.appendChild(el);
+    });
+    logScroll.appendChild(frag);
+    while (rawLogs.length > MAX_LOG_LINES) rawLogs.shift();
+    while (logScroll.children.length > MAX_LOG_LINES) logScroll.removeChild(logScroll.firstChild);
+    if (logPin.checked) logScroll.scrollTop = logScroll.scrollHeight;
+}
+
+function appendLog(jsonLine) {
+    let entry;
+    try { entry = JSON.parse(jsonLine); } catch(e) { entry = {level:'info',msg:jsonLine,ts:''}; }
+    //appendLogEntry(entry);
+}
+
+
+
+window.addEventListener('Stat_Update', (e) => {
+    // 1. Format the data to match your debugger's expected log format
+    const logEntry = {
+        level: 'debug', // Makes it show up as a debug-colored line
+        ts: new Date().toLocaleTimeString(),
+        msg: `[ARCHUD_DATA] ${e.detail.name} = ${e.detail.value}`
+    };
+
+    // 2. Stuff it into the debugger's clockwork
+    appendLogEntry(logEntry);
+
+    // 3. (Optional) If you also want to update the DOM elements, keep your logic here
+    const displayElement = document.getElementById('id-display');
+    if (displayElement) {
+        displayElement.textContent = e.detail.value;
+    }
+});
+
+
+
+function clearLogs() { rawLogs = []; logScroll.innerHTML = ''; }
+
+function flashCopy(btn, text) {
+    prismaDebugCopy(text);
+    if (!btn) return;
+    const orig = btn.textContent;
+    btn.textContent = 'Copied!';
+    btn.style.color = '#6f6';
+    btn.style.borderColor = '#4a9a4a';
+    btn.style.background = '#1a3a1a';
+    setTimeout(function() {
+        btn.textContent = orig;
+        btn.style.color = '';
+        btn.style.borderColor = '';
+        btn.style.background = '';
+    }, 1200);
+}
+
+function copyLogs(btn) {
+    const text = rawLogs.map(e => (e.ts||'') + ' [' + (e.level||'info') + '] ' + (e.msg||'')).join('\n');
+    flashCopy(btn, text);
+}
+
+// ── CONSOLE TAB ────────────────────────────────────────────────────────────
+const conResults = document.getElementById('con-results');
+let consoleHistory = [], histIdx = -1;
+
+document.getElementById('con-script').addEventListener('keydown', e => {
+    if (e.key === 'ArrowUp' && !e.shiftKey) {
+        if (consoleHistory.length && histIdx < consoleHistory.length - 1) {
+            histIdx++;
+            document.getElementById('con-script').value = consoleHistory[consoleHistory.length - 1 - histIdx];
+        }
+        e.preventDefault();
+    } else if (e.key === 'ArrowDown' && !e.shiftKey) {
+        if (histIdx > 0) { histIdx--; document.getElementById('con-script').value = consoleHistory[consoleHistory.length - 1 - histIdx]; }
+        else if (histIdx === 0) { histIdx = -1; document.getElementById('con-script').value = ''; }
+        e.preventDefault();
+    }
+});
+
+function runConsole() {
+    const script = document.getElementById('con-script').value.trim();
+    if (!script) return;
+    const viewId = document.getElementById('con-viewid').value.trim();
+
+    consoleHistory.push(script);
+    if (consoleHistory.length > 30) consoleHistory.shift();
+    histIdx = -1;
+
+    prismaConsoleRun(JSON.stringify({ viewId, script }));
+
+    const ts = new Date().toLocaleTimeString();
+    const el = document.createElement('div');
+    el.className = 'con-result';
+    el.innerHTML = '<span class="con-result-ts">' + ts + '</span> ' +
+                   '<span style="color:#6a9">▶ </span>' +
+                   '<span style="color:#9ab">' + escapeHtml(script.substring(0,120)) + '</span>';
+    conResults.appendChild(el);
+    conResults.scrollTop = conResults.scrollHeight;
+}
+
+function consoleResult(json) {
+    let obj; try { obj = JSON.parse(json); } catch(e) { obj = {result:json}; }
+    const ts = new Date().toLocaleTimeString();
+    const el = document.createElement('div');
+    el.className = 'con-result';
+    const text = obj.error || obj.result || '';
+    const cls  = obj.error ? 'con-result-err' : 'con-result-ok';
+    el.innerHTML = '<span class="con-result-ts">' + ts + '</span> ' +
+                   '<span class="' + cls + '">' + escapeHtml(text.substring(0,500)) + '</span>';
+    conResults.appendChild(el);
+    conResults.scrollTop = conResults.scrollHeight;
+}
+
+// ── DATA TAB ───────────────────────────────────────────────────────────────
+let currentDataRaw = null;
+let previsData = null;
+let previsCurrentData = null;
+let previsView = 'byPlugin';
+let previsWsFilter = '';    // worldspace name filter for By Cell view; '' = all
+let currentCategory = '';
+let pendingOpenSet = null;  // preserves expanded card state across auto-refreshes
+
+// Sub-tab switching
+function switchDataSubtab(name) {
+    document.querySelectorAll('.data-subtab').forEach(t =>
+        t.classList.toggle('active', t.textContent.toLowerCase() === name));
+    document.querySelectorAll('.data-cat-group').forEach(g =>
+        g.classList.toggle('hidden', g.id !== 'catgrp-' + name));
+}
+
+// Auto-refresh
+let refreshInterval = null;
+let refreshRateMs = 5000;
+
+function setRefresh(ms) {
+    refreshRateMs = ms;
+    document.querySelectorAll('#data-refresh-bar .refresh-pill').forEach(p =>
+        p.classList.toggle('active', parseInt(p.dataset.ms) === ms));
+    if (refreshInterval) { clearInterval(refreshInterval); refreshInterval = null; }
+    if (ms > 0) {
+        refreshInterval = setInterval(() => {
+            if (currentCategory && currentCategory !== 'formid' && currentCategory !== 'previs')
+                requestDataSilent(currentCategory);
+        }, ms);
+    }
+}
+
+function switchPrevisView(view) {
+    previsView = view;
+    pendingOpenSet = null;
+    // Clear grid before renderPrevisCards so it doesn't inherit open-card indices from the previous view.
+    var gridEl = document.getElementById('data-grid');
+    if (gridEl) gridEl.innerHTML = '';
+    document.getElementById('ptgl-plugin').classList.toggle('active', view === 'byPlugin');
+    document.getElementById('ptgl-cell').classList.toggle('active', view === 'byCell');
+    document.getElementById('ptgl-current').classList.toggle('active', view === 'current');
+    document.getElementById('ptgl-matrix').classList.toggle('active', view === 'matrix');
+    document.getElementById('previs-summary').textContent = '';
+    var wsBar = document.getElementById('previs-ws-filter');
+    if (wsBar) wsBar.style.display = (view === 'byCell') ? 'flex' : 'none';
+    if (view === 'current') {
+        requestCurrentCellPrevis();
+    } else if (view === 'matrix') {
+        if (previsData && previsData.byConflictPair !== undefined)
+            renderPrevisMatrix(previsData.byConflictPair);
+        else
+            document.getElementById('data-grid').innerHTML =
+                '<p class="data-placeholder">Run ↺ Re-scan first to build conflict data.</p>';
+    } else if (previsData) {
+        if (view === 'byCell') previsWsFilter = '';  // reset filter when switching into By Cell
+        renderPrevisCards(previsData);
+    }
+}
+
+// Lightweight query — only checks player's current cell, no full sweep
+function requestCurrentCellPrevis() {
+    document.getElementById('data-grid').innerHTML = '<p class="data-placeholder">Checking current cell…</p>';
+    prismaGameData(JSON.stringify({ category: 'previs_current' }));
+}
+
+// Re-scan button — full scan for plugin/cell views, recheck for current cell view
+function previsRescan() {
+    if (previsView === 'current') requestCurrentCellPrevis();
+    else requestData('previs');
+}
+
+// Silent refresh (no loading state flash)
+function requestDataSilent(category) {
+    prismaGameData(JSON.stringify({ category }));
+}
+
+// FormID lookup
+function requestFormLookup() {
+    const raw = document.getElementById('data-formid-input').value.trim();
+    const hex = raw.replace(/^0x/i, '').toLowerCase();
+    if (!hex) return;
+    currentCategory = 'formid';
+    document.getElementById('data-label').textContent = '0x' + hex;
+    document.getElementById('data-grid').innerHTML =
+        '<p class="data-placeholder">Looking up ' + escapeHtml(hex) + '…</p>';
+    prismaGameData(JSON.stringify({ category: 'formid', formId: hex }));
+}
+
+// Explicit category request (shows loading state, restarts interval)
+function requestData(category) {
+    currentCategory = category;
+    document.querySelectorAll('.data-cat-btn').forEach(b =>
+        b.classList.toggle('active', b.dataset.cat === category));
+    document.querySelectorAll('.data-cat-btn').forEach(b =>
+        b.classList.toggle('loading', b.dataset.cat === category));
+    document.getElementById('data-label').textContent = '';
+    document.getElementById('data-grid').innerHTML =
+        '<p class="data-placeholder">Loading ' + escapeHtml(category) + '…</p>';
+    prismaGameData(JSON.stringify({ category }));
+    // Restart refresh interval for new category (previs is excluded — manual rescan only)
+    if (refreshRateMs > 0) {
+        if (refreshInterval) clearInterval(refreshInterval);
+        refreshInterval = setInterval(() => {
+            if (currentCategory && currentCategory !== 'formid' && currentCategory !== 'previs')
+                requestDataSilent(currentCategory);
+        }, refreshRateMs);
+    }
+}
+
+// Called by C++ InteropCall("gameDataResult", payload)
+function gameDataResult(json) {
+    let obj;
+    try { obj = JSON.parse(json); } catch(e) {
+        document.getElementById('data-grid').innerHTML =
+            '<p class="data-placeholder">Parse error: ' + escapeHtml(json.substring(0, 200)) + '</p>';
+        return;
+    }
+    document.querySelectorAll('.data-cat-btn').forEach(b => b.classList.remove('loading'));
+    if (obj.category === 'worldstate') { worldstateResult(obj.data); return; }
+    if (obj.category === 'levelist') {
+        llData = obj.data;
+        llEntriesCache = {};  // invalidate cached entries on every rescan
+        llMap = {};
+        llCatFilter = 'all';
+        // Reset category filter button
+        Object.keys(LL_CAT_IDS).forEach(function(k) {
+            var btn = document.getElementById('ll-cat-' + LL_CAT_IDS[k]);
+            if (btn) btn.classList.toggle('active', k === 'all');
+        });
+        if (llData && llData.lists) llData.lists.forEach(function(ll) { llMap[ll.formID] = ll; });
+        var tot = (llData && llData.total) || 0;
+        var cc  = (llData && llData.conflictCount) || 0;
+        var summary = tot + ' list' + (tot !== 1 ? 's' : '');
+        if (cc > 0) summary += ' · ' + cc + ' conflict' + (cc !== 1 ? 's' : '');
+        document.getElementById('ll-summary').textContent = summary;
+        if (llSubtab === 'browse') renderLLCards(llData);
+        return;
+    }
+    if (obj.category === 'levelist_entries') {
+        var entData = obj.data;
+        if (entData && entData.formID) {
+            llEntriesCache[entData.formID] = entData;
+            var card = document.querySelector('#ll-grid .card[data-formid="' + entData.formID + '"]');
+            if (card && card.classList.contains('open')) {
+                var body = card.querySelector('.card-body');
+                if (body && llMap[entData.formID])
+                    body.innerHTML = buildLLCardBody(llMap[entData.formID], entData);
+            }
+        }
+        return;
+    }
+    if (obj.category === 'levelist_form') {
+        llFindData = obj.data;
+        if (llSubtab === 'find') renderLLFindCards(llFindData);
+        return;
+    }
+    if (obj.category === 'levelist_refs') {
+        llRefsData = obj.data;
+        if (llSubtab === 'refs') renderLLRefsCards(llRefsData);
+        return;
+    }
+    if (obj.category === 'levelist_chain') {
+        llChainData = obj.data;
+        if (llSubtab === 'chain') renderLLChain(llChainData);
+        return;
+    }
+    if (obj.category === 'robco') {
+        if (llSubtab === 'robco') renderRobCoData(obj.data);
+        return;
+    }
+    if (obj.category === 'previs_current') {
+        previsCurrentData = obj.data;
+        if (previsView === 'current') renderPrevisCurrentPanel(previsCurrentData);
+        return;
+    }
+    currentDataRaw = obj.data;
+    var isPrevis = (obj.category === 'previs');
+    document.getElementById('previs-toggle').style.display = isPrevis ? 'flex' : 'none';
+    if (isPrevis) {
+        previsData = obj.data;
+        if (previsView === 'matrix') renderPrevisMatrix(previsData.byConflictPair);
+        else if (previsView !== 'current') renderPrevisCards(previsData);
+    } else {
+        previsData = null;
+        renderCards(currentDataRaw, obj.category || currentCategory);
+    }
+    applyDataFilter();
+    document.getElementById('data-label').textContent = obj.category || '';
+}
+
+function copyData(btn) {
+    const text = JSON.stringify(currentDataRaw, null, 2) || '';
+    if (text) flashCopy(btn, text);
+}
+
+var dataFilterTimer = null;
+function applyDataFilter() {
+    clearTimeout(dataFilterTimer);
+    dataFilterTimer = setTimeout(_doDataFilter, 120);
+}
+function _doDataFilter() {
+    var q = document.getElementById('data-filter').value.toLowerCase();
+    // Array cards: use pre-built dataset.text (no DOM reflow)
+    document.querySelectorAll('#data-grid .card').forEach(function(card) {
+        var haystack = card.dataset.text !== undefined ? card.dataset.text : card.textContent.toLowerCase();
+        card.style.display = (q && !haystack.includes(q)) ? 'none' : '';
+    });
+    // Single card: filter individual fields by their text content
+    document.querySelectorAll('#data-grid .single-card .c-field').forEach(function(field) {
+        field.style.display = (q && !field.textContent.toLowerCase().includes(q)) ? 'none' : '';
+    });
+}
+
+// ── Card renderer ─────────────────────────────────────────────────────────
+
+// Which key to unwrap for wrapped-array responses
+var UNWRAP_KEY = {
+    equipped:'equipped', inventory:'items', perks:'perks',
+    effects:'effects', factions:'factions', quests:'quests',
+    cellrefs:'refs', scripts:'scripts'
+};
+// Categories that are single flat objects
+var SINGLE_CAT = {player:1,location:1,world:1,weather:1,powerarmor:1,formid:1,crosshair:1,damage:1};
+
+function renderCards(data, category) {
+    var scrollEl = document.getElementById('data-scroll');
+    var savedScroll = scrollEl ? scrollEl.scrollTop : 0;
+    var grid = document.getElementById('data-grid');
+    // Save which cards are expanded so auto-refresh doesn't collapse them
+    pendingOpenSet = new Set();
+    grid.querySelectorAll('.card').forEach(function(c, i) {
+        if (c.classList.contains('open')) pendingOpenSet.add(i);
+    });
+    grid.innerHTML = '';
+    if (data === null || data === undefined) {
+        grid.innerHTML = '<p class="data-placeholder">No data.</p>'; return;
+    }
+    if (data.error) {
+        grid.innerHTML = '<p class="data-placeholder">Error: ' + escapeHtml(String(data.error)) + '</p>'; return;
+    }
+    var arr = null, meta = null;
+    if (Array.isArray(data)) {
+        arr = data;
+    } else if (UNWRAP_KEY[category] && Array.isArray(data[UNWRAP_KEY[category]])) {
+        arr = data[UNWRAP_KEY[category]]; meta = data;
+    }
+    if (arr) {
+        renderArrayCards(grid, arr, category, meta);
+    } else {
+        renderSingleCard(grid, data, category);
+    }
+    if (scrollEl && savedScroll > 0) scrollEl.scrollTop = savedScroll;
+}
+
+function renderPrevisCards(data) {
+    var scrollEl = document.getElementById('data-scroll');
+    var savedScroll = scrollEl ? scrollEl.scrollTop : 0;
+    var grid = document.getElementById('data-grid');
+    // Save expanded cards before rebuilding so re-scans don't collapse them
+    pendingOpenSet = new Set();
+    grid.querySelectorAll('.card').forEach(function(c, i) {
+        if (c.classList.contains('open')) pendingOpenSet.add(i);
+    });
+    grid.innerHTML = '';
+    if (!data) { grid.innerHTML = '<p class="data-placeholder">No previs data.</p>'; return; }
+    if (data.error) { grid.innerHTML = '<p class="data-placeholder">Error: ' + escapeHtml(String(data.error)) + '</p>'; return; }
+
+    var s = data.summary;
+    if (s) {
+        var sumEl = document.createElement('div');
+        sumEl.className = 'previs-scan-summary';
+        sumEl.textContent = 'Scanned ' + s.scannedCells + ' cells — ' +
+            s.conflictingCells + ' previs cell' + (s.conflictingCells !== 1 ? 's' : '') +
+            ' overridden by mods — ' + s.scanMs + 'ms';
+        if (s.capped) sumEl.textContent += ' [capped at 500]';
+        document.getElementById('previs-summary').textContent = sumEl.textContent;
+        grid.appendChild(sumEl);
+    }
+
+    if (previsView === 'byPlugin') {
+        renderArrayCards(grid, data.byPlugin || [], 'previs_plugin', null);
+    } else if (previsView === 'byCell') {
+        var cellArr = data.byCell || [];
+        if (previsWsFilter) cellArr = cellArr.filter(function(c) { return c.worldspace === previsWsFilter; });
+        renderWsFilter(data);
+        renderArrayCards(grid, cellArr, 'previs_cell', null);
+    }
+    if (scrollEl && savedScroll > 0) scrollEl.scrollTop = savedScroll;
+}
+
+function renderPrevisCurrentPanel(data) {
+    var grid = document.getElementById('data-grid');
+    grid.innerHTML = '';
+    if (!data) { grid.innerHTML = '<p class="data-placeholder">No data.</p>'; return; }
+    if (data.error) {
+        grid.innerHTML = '<p class="data-placeholder">' + escapeHtml(String(data.error)) + '</p>';
+        return;
+    }
+
+    var cellLabel = data.cellName || data.editorID || data.formID || '(unnamed)';
+    var type      = data.isInterior ? 'Interior' : 'Exterior';
+    var hasConflict = data.hasPrevis && data.overriders && data.overriders.length > 0;
+
+    document.getElementById('previs-summary').textContent = cellLabel;
+
+    var h = '<div style="padding:14px 16px; display:flex; flex-direction:column; gap:10px;">';
+
+    // Cell identity
+    h += '<div>';
+    h += '<div style="color:#cdd;font-size:15px;font-weight:bold;margin-bottom:3px;">'
+        + escapeHtml(cellLabel) + '</div>';
+    h += '<div style="color:#567;font-size:12px;">';
+    h += escapeHtml(data.formID || '');
+    h += ' &nbsp;·&nbsp; ' + type;
+    if (!data.isInterior && data.worldspace) h += ' &nbsp;·&nbsp; ' + escapeHtml(data.worldspace);
+    h += '</div>';
+    h += '</div>';
+
+    // Previs status
+    if (!data.hasPrevis) {
+        h += '<div style="color:#567;font-size:13px;padding:8px 10px;'
+           + 'background:#0a140a;border:1px solid #1a2a1a;border-radius:4px;">'
+           + '— No previs data in this cell</div>';
+    } else if (!hasConflict) {
+        h += '<div style="color:#3fb950;font-size:13px;padding:8px 10px;'
+           + 'background:#0a1a0a;border:1px solid #1a3a1a;border-radius:4px;">'
+           + '✓ Previs intact — no overrides detected</div>';
+        h += '<div style="color:#456;font-size:12px;">Master: '
+           + escapeHtml(data.masterFile || '') + '</div>';
+    } else {
+        var n = data.overriders.length;
+        h += '<div style="color:#f85149;font-size:13px;font-weight:bold;padding:8px 10px;'
+           + 'background:#1a0a0a;border:1px solid #4a1a1a;border-radius:4px;">'
+           + '⚠ Previs conflict — ' + n + ' plugin' + (n !== 1 ? 's' : '') + ' override this cell</div>';
+
+        h += '<div style="display:flex;flex-direction:column;gap:2px;">';
+        h += '<div style="color:#567;font-size:11px;margin-bottom:2px;">MASTER</div>';
+        h += '<div style="color:#9ab;font-size:13px;padding:3px 6px;background:#0d1a0d;'
+           + 'border-left:2px solid #2a4a2a;border-radius:2px;">'
+           + escapeHtml(data.masterFile || '(unknown)') + '</div>';
+        h += '</div>';
+
+        h += '<div style="display:flex;flex-direction:column;gap:2px;">';
+        h += '<div style="color:#567;font-size:11px;margin-bottom:2px;">OVERRIDERS</div>';
+        data.overriders.forEach(function(mod) {
+            h += '<div style="color:#f0a070;font-size:13px;padding:3px 6px;background:#1a0d0a;'
+               + 'border-left:2px solid #6a2a1a;border-radius:2px;">'
+               + escapeHtml(mod) + '</div>';
+        });
+        h += '</div>';
+    }
+
+    // "Find in full list" link
+    var hasFullData = previsData && previsData.byCell && previsData.byCell.length > 0;
+    h += '<div style="display:flex;align-items:center;gap:8px;margin-top:4px;">';
+    h += '<button onclick="findCurrentInByCell()" class="refresh-pill" style="font-size:12px;">Find in By Cell List</button>';
+    if (!hasFullData) h += '<span style="color:#567;font-size:11px;">— run ↺ Re-scan first</span>';
+    h += '</div>';
+
+    h += '</div>';
+    grid.innerHTML = h;
+}
+
+function findCurrentInByCell() {
+    if (!previsCurrentData || !previsCurrentData.formID) return;
+    if (!previsData || !previsData.byCell || !previsData.byCell.length) {
+        document.getElementById('previs-summary').textContent = 'Run ↺ Re-scan first';
+        return;
+    }
+    var targetFormID = previsCurrentData.formID;
+    // Search the data array by exact formID match — avoids false positives from
+    // substring matching on textContent where hex values appear in other fields.
+    var idx = -1;
+    var cellArr = previsData.byCell;
+    for (var i = 0; i < cellArr.length; i++) {
+        if (cellArr[i].formID === targetFormID) { idx = i; break; }
+    }
+    if (idx === -1) {
+        document.getElementById('previs-summary').textContent =
+            targetFormID + ' not in conflict list (no previs conflict detected)';
+        return;
+    }
+    previsWsFilter = '';
+    switchPrevisView('byCell');
+    var cards = document.querySelectorAll('#data-grid .card');
+    if (idx < cards.length) {
+        cards[idx].classList.add('open');
+        cards[idx].scrollIntoView({ block: 'center' });
+        var c = cards[idx];
+        c.style.outline = '1px solid #58a6ff';
+        setTimeout(function() { c.style.outline = ''; }, 2000);
+    } else {
+        document.getElementById('previs-summary').textContent =
+            targetFormID + ' not in conflict list (no previs conflict detected)';
+    }
+}
+
+function renderPrevisMatrix(pairArr) {
+    var scrollEl = document.getElementById('data-scroll');
+    var savedScroll = scrollEl ? scrollEl.scrollTop : 0;
+    var grid = document.getElementById('data-grid');
+    grid.innerHTML = '';
+    if (!pairArr || !pairArr.length) {
+        grid.innerHTML = '<p class="data-placeholder">No plugin conflict pairs found. Run ↺ Re-scan first, or no two mods override the same previs cell.</p>';
+        return;
+    }
+    var toolbar = document.createElement('div');
+    toolbar.className = 'card-toolbar';
+    var span = document.createElement('span');
+    span.textContent = pairArr.length + ' conflict pair' + (pairArr.length !== 1 ? 's' : '') +
+        ' — mods that share overridden cells';
+    toolbar.appendChild(span);
+    grid.appendChild(toolbar);
+    pairArr.forEach(function(pair) {
+        var row = document.createElement('div');
+        row.className = 'matrix-row';
+        row.innerHTML =
+            '<span class="matrix-count">' + pair.sharedCells + '</span>' +
+            '<span class="matrix-sep">cell' + (pair.sharedCells !== 1 ? 's' : '') + ':</span>' +
+            '<span class="matrix-plugins">' +
+            escapeHtml(pair.plugin_a) +
+            '<span class="matrix-sep"> ↔ </span>' +
+            escapeHtml(pair.plugin_b) +
+            '</span>';
+        grid.appendChild(row);
+    });
+    if (scrollEl && savedScroll > 0) scrollEl.scrollTop = savedScroll;
+}
+
+function renderWsFilter(data) {
+    var bar = document.getElementById('previs-ws-filter');
+    if (!bar || previsView !== 'byCell') return;
+    var wsSet = new Set();
+    if (data && data.byCell) {
+        data.byCell.forEach(function(c) { if (c.worldspace) wsSet.add(c.worldspace); });
+    }
+    bar.innerHTML = '';
+    if (!wsSet.size) { bar.style.display = 'none'; return; }
+    bar.style.display = 'flex';
+    var label = document.createElement('span');
+    label.style.cssText = 'color:#567;font-size:11px;';
+    label.textContent = 'Worldspace:';
+    bar.appendChild(label);
+    function addPill(text, value) {
+        var btn = document.createElement('button');
+        btn.className = 'refresh-pill' + (previsWsFilter === value ? ' active' : '');
+        btn.textContent = text;
+        btn.onclick = function() { previsWsFilter = value; renderPrevisCards(previsData); };
+        bar.appendChild(btn);
+    }
+    addPill('All', '');
+    wsSet.forEach(function(ws) { addPill(ws, ws); });
+}
+
+function previsExport() {
+    var btn = document.getElementById('previs-export-btn');
+    if (btn) { btn.textContent = 'Exporting…'; btn.disabled = true; }
+    prismaPrevisExport('{}');
+}
+
+window.previsExportResult = function(json) {
+    var btn = document.getElementById('previs-export-btn');
+    var obj; try { obj = JSON.parse(json); } catch(e) { obj = { error: json }; }
+    if (btn) {
+        btn.disabled = false;
+        btn.textContent = obj.ok ? 'Exported!' : 'Error!';
+        btn.style.color = obj.ok ? '#6f6' : '#f85149';
+        btn.style.borderColor = obj.ok ? '#4a9a4a' : '#a83030';
+        setTimeout(function() {
+            btn.textContent = 'Export';
+            btn.style.color = '';
+            btn.style.borderColor = '';
+        }, 2000);
+    }
+    if (obj.ok)
+        document.getElementById('previs-summary').textContent = 'Exported → Data/PrismaUI_F4/previs_report.json';
+    else if (obj.error)
+        document.getElementById('previs-summary').textContent = 'Export failed: ' + obj.error;
+};
+
+function renderArrayCards(grid, arr, category, meta) {
+    var toolbar = document.createElement('div');
+    toolbar.className = 'card-toolbar';
+    var countSpan = document.createElement('span');
+    if (meta && meta.total !== undefined)
+        countSpan.textContent = arr.length + ' / ' + meta.total + (meta.capped ? ' (capped)' : '');
+    else
+        countSpan.textContent = arr.length + ' items';
+    toolbar.appendChild(countSpan);
+    var expBtn = document.createElement('button');
+    expBtn.className = 'c-tbtn'; expBtn.textContent = 'Expand All';
+    expBtn.onclick = function() { grid.querySelectorAll('.card').forEach(function(c){c.classList.add('open');}); };
+    toolbar.appendChild(expBtn);
+    var colBtn = document.createElement('button');
+    colBtn.className = 'c-tbtn'; colBtn.textContent = 'Collapse All';
+    colBtn.onclick = function() { grid.querySelectorAll('.card').forEach(function(c){c.classList.remove('open');}); };
+    toolbar.appendChild(colBtn);
+    grid.appendChild(toolbar);
+    arr.forEach(function(item, i) { grid.appendChild(buildCard(item, category, i)); });
+}
+
+function buildCard(item, category, idx) {
+    var card = document.createElement('div');
+    card.className = 'card';
+    if (pendingOpenSet && pendingOpenSet.has(idx)) card.classList.add('open');
+    // Pre-build searchable text to avoid textContent DOM reflow in applyDataFilter
+    var blob = '';
+    Object.keys(item).forEach(function(k) {
+        var v = item[k];
+        if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')
+            blob += String(v).toLowerCase() + ' ';
+    });
+    card.dataset.text = blob;
+    if (category === 'previs_plugin') {
+        var n = item.cellCount || 0;
+        card.classList.add(n >= 20 ? 'sev-hi' : n >= 5 ? 'sev-mid' : 'sev-lo');
+    }
+    var hdr = document.createElement('div');
+    hdr.className = 'card-hdr';
+    hdr.innerHTML = '<span class="card-chevron">▶</span>' + buildCardHdrInner(item, category);
+    hdr.onclick = function() { card.classList.toggle('open'); };
+    var body = document.createElement('div');
+    body.className = 'card-body';
+    body.innerHTML = buildCardBodyHtml(item, category);
+    card.appendChild(hdr); card.appendChild(body);
+    return card;
+}
+
+function pill(text, cls) { return '<span class="c-pill ' + cls + '">' + escapeHtml(text) + '</span>'; }
+function hbar(pct) {
+    var bc = pct > 60 ? 'hi' : pct > 30 ? 'mid' : 'lo';
+    return '<span class="c-hbar"><span class="c-hbar-fill ' + bc + '" style="width:' + pct + '%"></span></span>';
+}
+function muted(t) { return '<span class="card-muted">' + escapeHtml(String(t)) + '</span>'; }
+
+function buildCardHdrInner(item, cat) {
+    var h = '<span class="card-name">' + escapeHtml(item.name || item.editorID || item.filename || item.scriptName || '') + '</span>';
+    if (cat === 'nearby') {
+        var pct = item.maxHealth > 0 ? Math.round(item.health / item.maxHealth * 100) : 0;
+        h += item.isEssential ? pill('essential','ess') : '';
+        h += item.isProtected ? pill('protected','prot') : '';
+        h += item.isInCombat  ? pill('combat','combat') : pill('idle','idle');
+        h += hbar(pct) + muted(Math.round(item.health)+'/'+Math.round(item.maxHealth));
+        h += muted(item.formID) + muted(Math.round(item.dist)+'u');
+    } else if (cat === 'loadorder') {
+        h = '<span class="card-muted">[' + item.index + ']</span>' +
+            '<span class="card-name">' + escapeHtml(item.filename||'') + '</span>';
+        h += pill((item.type||'esp').toUpperCase(), item.type||'esp');
+        if (item.masterCount > 0) h += muted(item.masterCount + (item.masterCount>1?' masters':' master'));
+    } else if (cat === 'globals') {
+        h += '<span class="card-muted" style="color:#79c0ff">' + escapeHtml(String(item.value)) + '</span>';
+        h += muted(item.formID);
+    } else if (cat === 'gmst') {
+        var tpill = item.type === 'float' ? 'float-t' : item.type === 'int' || item.type === 'uint' ? 'int-t' : item.type === 'string' ? 'str-t' : 'bool-t';
+        h += pill(item.type||'', tpill);
+        h += '<span class="card-muted" style="color:#79c0ff;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escapeHtml(String(item.value !== undefined ? item.value : '')) + '</span>';
+    } else if (cat === 'allav') {
+        h += '<span class="card-muted" style="color:#79c0ff">' + escapeHtml(String(item.value)) + '</span>';
+    } else if (cat === 'quests') {
+        h += muted('stage '+(item.stage||0)) + muted(item.formID);
+    } else if (cat === 'perks') {
+        h += muted('rank '+(item.rank||item.currentRank||0)) + muted(item.formID);
+    } else if (cat === 'factions') {
+        h += muted('rank '+(item.rank||0)) + muted(item.formID);
+    } else if (cat === 'effects') {
+        h += muted('mag:'+(item.magnitude||0)) + muted(Math.round(item.elapsed||0)+'s/'+Math.round(item.duration||0)+'s');
+    } else if (cat === 'cellrefs') {
+        h += pill(item.type||'FORM','idle') + muted(item.formID) + muted(Math.round(item.dist)+'u');
+    } else if (cat === 'scripts') {
+        h += muted((item.varCount||0)+' vars');
+    } else if (cat === 'inventory') {
+        h += pill(item.type||'','idle') + muted('×'+(item.count||1)) + muted((item.value||0)+' caps');
+    } else if (cat === 'equipped') {
+        h += pill(item.type||'','idle') + muted(item.formID);
+    } else if (cat === 'mapmarkers') {
+        h += muted(item.formID);
+    } else if (cat === 'previs_plugin') {
+        h = '<span class="card-name">' + escapeHtml(item.filename || '') + '</span>';
+        h += pill((item.type || 'esp').toUpperCase(), item.type || 'esp');
+        h += muted(item.cellCount + ' cell' + (item.cellCount !== 1 ? 's' : ''));
+        if (item.previsRefCount > 0) h += muted(item.previsRefCount + ' previs refs');
+        if (item.overriddenCount > 0) h += '<span class="c-pill" style="background:#3d1f1f;color:#f85149;border:1px solid #6e2c2c">' + item.overriddenCount + ' overridden</span>';
+    } else if (cat === 'previs_cell') {
+        h  = '<span class="card-name">' + escapeHtml(item.editorID || item.formID || '') + '</span>';
+        h += muted(item.formID);
+        if (item.hasPrevisData) h += '<span class="c-pill" style="background:#1a2a1a;color:#3fb950;border:1px solid #2a4a2a">previs</span>';
+        if (item.previsRefs > 0) h += muted(item.previsRefs + ' refs');
+        if (item.overriddenRefs > 0) h += '<span class="c-pill" style="background:#3d1f1f;color:#f85149;border:1px solid #6e2c2c">' + item.overriddenRefs + ' overridden</span>';
+        h += muted((item.modifiers || []).length + ' mod' + ((item.modifiers || []).length !== 1 ? 's' : ''));
+    }
+    return h;
+}
+
+function buildCardBodyHtml(item, cat) {
+    if (cat === 'previs_plugin') return buildPrevisPluginBody(item);
+    if (cat === 'previs_cell')   return buildPrevisCellBody(item);
+    if (cat === 'nearby') return buildNearbyBody(item);
+    if (cat === 'loadorder') return buildLoadOrderBody(item);
+    if (cat === 'scripts') return buildScriptBody(item);
+    return buildGenericFields(item);
+}
+
+function buildNearbyBody(item) {
+    var h = '<div class="c-fields">';
+    h += '<div class="c-sec">Identity</div>';
+    h += fld('name',item.name) + fld('formID',item.formID) + fld('level',item.level) + fld('race',item.race);
+    h += '<div class="c-sec">State</div>';
+    h += barFld('health',item.health,item.maxHealth,'hp');
+    h += fld('dist',item.dist) + fld('isInCombat',item.isInCombat) + fld('isEssential',item.isEssential) + fld('isProtected',item.isProtected);
+    return h + '</div>';
+}
+
+function buildLoadOrderBody(item) {
+    var h = '<div class="c-fields">';
+    h += fld('filename',item.filename) + fld('index',item.index);
+    h += fld('type',item.type) + fld('isMaster',item.isMaster);
+    h += fld('isLight',item.isLight) + fld('masterCount',item.masterCount);
+    if (item.summary) h += '<div class="c-field full">' + fldInner('summary',item.summary) + '</div>';
+    if (item.masters && item.masters.length) {
+        h += '<div class="c-sec">Masters (' + item.masters.length + ')</div>';
+        item.masters.forEach(function(m){ h += '<div class="c-field full"><span class="c-fk"></span><span class="c-fv str">' + escapeHtml(m) + '</span></div>'; });
+    }
+    return h + '</div>';
+}
+
+function buildScriptBody(item) {
+    var h = '<div class="c-fields">';
+    h += fld('scriptName', item.scriptName) + fld('varCount', item.varCount);
+    if (item.vars && item.vars.length) {
+        h += '<div class="c-sec">Variables (' + item.vars.length + ')</div>';
+        item.vars.forEach(function(v){
+            var valCls = v.type === 'float' || v.type === 'int' ? 'num' : v.type === 'bool' ? (v.value === true || v.value === 'true' ? 'bool-t' : 'bool-f') : 'str';
+            h += '<div class="c-field"><span class="c-fk">' + escapeHtml(v.name||'') + '</span><span class="c-fv ' + valCls + '">' + escapeHtml(String(v.value !== undefined ? v.value : 'null')) + '</span></div>';
+        });
+    }
+    return h + '</div>';
+}
+
+function buildPrevisPluginBody(item) {
+    var h = '<div class="c-fields">';
+    h += fld('filename', item.filename) + fld('type', item.type);
+    h += fld('compileIndex', item.index !== undefined ? '0x' + item.index.toString(16).toUpperCase() : '?');
+    h += fld('cellCount', item.cellCount) + fld('previsRefCount', item.previsRefCount);
+    h += fld('overriddenCount', item.overriddenCount);
+    if (item.cells && item.cells.length) {
+        h += '<div class="c-sec">Affected Cells (' + item.cells.length + ')</div>';
+        item.cells.forEach(function(c) {
+            h += '<div class="c-field full"><span class="c-fk">' + escapeHtml(c.formID || '') + '</span>' +
+                 '<span class="c-fv str">' + escapeHtml(c.editorID || '(no editorID)') +
+                 (c.previsRefs ? ' · ' + c.previsRefs + ' previs refs' : '') +
+                 (c.overriddenRefs ? ' · ' + c.overriddenRefs + ' overridden' : '') +
+                 '</span></div>';
+        });
+    }
+    return h + '</div>';
+}
+
+function buildPrevisCellBody(item) {
+    var h = '<div class="c-fields">';
+    h += fld('editorID', item.editorID || '(none)') + fld('formID', item.formID);
+    h += fld('masterFile', item.masterFile) + fld('hasPrevisData', item.hasPrevisData);
+    h += fld('previsRefs', item.previsRefs) + fld('overriddenRefs', item.overriddenRefs);
+    if (item.modifiers && item.modifiers.length) {
+        h += '<div class="c-sec">Overriding Plugins (' + item.modifiers.length + ')</div>';
+        item.modifiers.forEach(function(m) {
+            h += '<div class="c-field full"><span class="c-fk"></span>' +
+                 '<span class="c-fv str">' + escapeHtml(m.filename || '') + '</span></div>';
+        });
+    }
+    return h + '</div>';
+}
+
+function buildGenericFields(item) {
+    var h = '<div class="c-fields">';
+    for (var k in item) {
+        if (!item.hasOwnProperty(k)) continue;
+        var v = item[k];
+        if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
+            h += '<div class="c-sec">' + escapeHtml(k) + '</div>';
+            for (var k2 in v) { if (v.hasOwnProperty(k2)) h += fld(k2, v[k2]); }
+        } else if (Array.isArray(v)) {
+            h += '<div class="c-sec">' + escapeHtml(k) + ' (' + v.length + ')</div>';
+            if (!v.length) { h += '<div class="c-field full"><span class="c-fk"></span><span class="c-fv bool-f">(empty)</span></div>'; }
+            else if (typeof v[0] !== 'object') { v.forEach(function(vi){ h += '<div class="c-field full"><span class="c-fk"></span><span class="c-fv str">' + escapeHtml(String(vi)) + '</span></div>'; }); }
+            else { v.forEach(function(vi,i){ h += '<div class="c-sec">['+i+']</div>'; for(var ki in vi){ if(vi.hasOwnProperty(ki)) h += fld(ki,vi[ki]); } }); }
+        } else {
+            h += fld(k, v);
+        }
+    }
+    return h + '</div>';
+}
+
+function fldCls(v) {
+    if (v === null || v === undefined) return 'c-fv';
+    if (typeof v === 'boolean') return 'c-fv ' + (v ? 'bool-t' : 'bool-f');
+    if (typeof v === 'number')  return 'c-fv num';
+    return 'c-fv str';
+}
+function fldInner(k, v) {
+    var display = (v === null || v === undefined) ? '—' : String(v);
+    return '<span class="c-fk">' + escapeHtml(k) + '</span><span class="' + fldCls(v) + '">' + escapeHtml(display) + '</span>';
+}
+function fld(k, v) { return '<div class="c-field">' + fldInner(k, v) + '</div>'; }
+
+function barFld(label, val, maxVal, type) {
+    val = val || 0; maxVal = maxVal || val || 1;
+    var pct = Math.min(100, Math.round(val / maxVal * 100));
+    var fc  = type === 'hp' ? (pct > 60 ? 'hp' : pct > 30 ? 'hp-m' : 'hp-lo') : type;
+    return '<div class="c-field"><span class="c-fk">' + escapeHtml(label) + '</span><span class="c-fv num">' +
+        '<div class="c-bar-wrap"><span>' + val + '</span>' +
+        '<span style="color:#8b949e;font-size:11px">/' + maxVal + '</span>' +
+        '<span class="c-bar"><span class="c-bar-fill ' + fc + '" style="width:' + pct + '%"></span></span>' +
+        '</div></span></div>';
+}
+
+function renderSingleCard(grid, data, category) {
+    var TITLES = {player:'Player Stats',location:'Location',world:'World / Time',weather:'Weather',
+                  powerarmor:'Power Armor',formid:'Form Lookup',crosshair:'Console Pick Target',damage:'Damage Breakdown'};
+    var title = TITLES[category] || category;
+    var subtitle = '';
+    if (category === 'player' && data.level !== undefined)
+        subtitle = 'Lvl ' + data.level + (data.cell ? ' · ' + escapeHtml(data.cell) : '');
+    else if (category === 'crosshair' && data.name)
+        subtitle = escapeHtml(data.name);
+    else if (category === 'powerarmor')
+        subtitle = data.inPowerArmor ? 'in power armor' : 'not in power armor';
+
+    var card = document.createElement('div');
+    card.className = 'single-card';
+    var hdr = document.createElement('div');
+    hdr.className = 'card-hdr';
+    hdr.innerHTML = '<span class="card-name">' + escapeHtml(title) + '</span>' +
+        (subtitle ? '<span class="card-muted">' + subtitle + '</span>' : '');
+    var body = document.createElement('div');
+    body.className = 'card-body';
+    body.innerHTML = category === 'player'    ? buildPlayerBody(data) :
+                     category === 'crosshair' ? buildCrosshairBody(data) :
+                     buildGenericFields(data);
+    card.appendChild(hdr); card.appendChild(body);
+    grid.appendChild(card);
+}
+
+function buildPlayerBody(d) {
+    var h = '<div class="c-fields">';
+    // Identity
+    h += '<div class="c-sec">Identity</div>';
+    h += fld('name',d.name) + fld('formID',d.formID) + fld('level',d.level) + fld('race',d.race);
+    h += fld('sex',d.sex) + fld('isInCombat',d.isInCombat) + fld('inPowerArmor',d.inPowerArmor);
+    // Vitals with bars
+    h += '<div class="c-sec">Vitals</div>';
+    if (d.health !== undefined) h += barFld('health', d.health, d.maxHealth||d.health, 'hp');
+    if (d.ap !== undefined)     h += barFld('actionPoints', d.ap, d.maxAP||d.ap, 'ap');
+    if (d.carryWeight !== undefined) h += barFld('carryWeight', d.carryWeight, d.carryMax||d.carryWeight, 'carry');
+    if (d.xp !== undefined)     h += barFld('xp', d.xp, d.xpNext||Math.max(d.xp,1), 'xp');
+    h += fld('rads',d.rads) + fld('radHealthMax',d.radHealthMax);
+    h += fld('healRateMult',d.healRateMult) + fld('speedMult',d.speedMult);
+    h += fld('critChance',d.critChance) + fld('meleeDmg',d.meleeDmg);
+    h += fld('sneak',d.sneak) + fld('lockpicking',d.lockpicking);
+    h += fld('pickpocket',d.pickpocket) + fld('fatigue',d.fatigue);
+    h += fld('attackDmgMult',d.attackDmgMult);
+    // SPECIAL
+    if (d.special) {
+        h += '<div class="c-sec">S.P.E.C.I.A.L.</div>';
+        h += '<div class="special-grid">';
+        [['STR','str'],['PER','per'],['END','end'],['CHA','cha'],['INT','int'],['AGI','agi'],['LCK','lck']].forEach(function(s){
+            h += '<div class="sp-box"><span class="sp-label">'+s[0]+'</span><span class="sp-val">'+Math.round(d.special[s[1]]||0)+'</span></div>';
+        });
+        h += '</div>';
+    }
+    // Resistances
+    if (d.resist) {
+        h += '<div class="c-sec">Resistances</div>';
+        h += '<div class="resist-row">';
+        h += '<div class="res-box"><span class="res-label">Damage</span><span class="res-val dmg">'+Math.round(d.resist.damage||0)+'</span></div>';
+        h += '<div class="res-box"><span class="res-label">Poison</span><span class="res-val poi">'+Math.round(d.resist.poison||0)+'</span></div>';
+        h += '<div class="res-box"><span class="res-label">Absorb %</span><span class="res-val abs">'+Math.round(d.resist.absorb||0)+'</span></div>';
+        h += '</div>';
+    }
+    // Position
+    if (d.pos) {
+        h += '<div class="c-sec">Position</div>';
+        h += fld('x',d.pos.x) + fld('y',d.pos.y) + fld('z',d.pos.z);
+        h += fld('rotZ', d.rotZ !== undefined ? d.rotZ + '°' : '—');
+        h += '<div class="c-field full"><span class="c-fk">cell</span><span class="c-fv str">' + escapeHtml(d.cell||'') + '</span></div>';
+        h += '<div class="c-field full"><span class="c-fk">worldspace</span><span class="c-fv str">' + escapeHtml(d.worldspace||'') + '</span></div>';
+        h += '<div class="c-field full"><span class="c-fk">location</span><span class="c-fv str">' + escapeHtml(d.location||'') + '</span></div>';
+        h += fld('isInterior',d.isInterior);
+    }
+    // Equipment
+    h += '<div class="c-sec">Equipment</div>';
+    h += '<div class="c-field full"><span class="c-fk">weapon</span><span class="c-fv str">' + escapeHtml(d.weapon||'(none)') + '</span></div>';
+    if (d.weaponFormID) h += fld('weaponFormID',d.weaponFormID);
+    if (d.ammoType) h += '<div class="c-field full"><span class="c-fk">ammo</span><span class="c-fv str">' + escapeHtml(d.ammoType) + ' ×' + (d.ammoLoaded||0) + '</span></div>';
+    if (d.armor && d.armor.length) {
+        d.armor.forEach(function(a){ h += '<div class="c-field full"><span class="c-fk">armor</span><span class="c-fv str">' + escapeHtml(a) + '</span></div>'; });
+    }
+    return h + '</div>';
+}
+
+// Start default 5s auto-refresh at DOM ready (fires only when currentCategory is set)
+setRefresh(5000);
+
+// ── OVERVIEW TAB ───────────────────────────────────────────────────────────
+var overviewInterval = null;
+
+function startOverviewRefresh() {
+    overviewFetch();
+    if (!overviewInterval)
+        overviewInterval = setInterval(overviewFetch, 2000);
+}
+function stopOverviewRefresh() {
+    if (overviewInterval) { clearInterval(overviewInterval); overviewInterval = null; }
+}
+function overviewRescan() { overviewFetch(); }
+function overviewFetch() {
+    prismaGameData(JSON.stringify({ category: 'worldstate' }));
+}
+
+function worldstateResult(data) {
+    var scroll = document.getElementById('overview-scroll');
+    if (!data) { scroll.innerHTML = '<div id="overview-placeholder">No data.</div>'; return; }
+    if (data.error) { scroll.innerHTML = '<div id="overview-placeholder">Error: ' + escapeHtml(String(data.error)) + '</div>'; return; }
+
+    if (data.timeString) document.getElementById('overview-bar-time').textContent = data.timeString;
+
+    var html = '';
+
+    // ── Location section ─────────────────────────────────────────────────
+    html += '<div class="ov-section">';
+    html += '<div class="ov-title">Location</div>';
+    html += '<div class="ov-fields">';
+    html += ovField('Cell', escapeHtml(data.cell || '—') +
+        (data.cellFormID ? '<span class="ov-val dim"> 0x' + escapeHtml(data.cellFormID) + '</span>' : '') +
+        '<span class="ov-badge ' + (data.isInterior ? 'interior' : 'exterior') + '">' +
+        (data.isInterior ? 'Interior' : 'Exterior') + '</span>', true);
+    html += ovField('Area', escapeHtml(data.location || '—'), true);
+    html += ovField('Worldspace', escapeHtml(data.worldspace || '—'), true);
+    html += ovField('X', '<span class="ov-val num">' + fmtCoord(data.x) + '</span>');
+    html += ovField('Y', '<span class="ov-val num">' + fmtCoord(data.y) + '</span>');
+    html += ovField('Z', '<span class="ov-val num">' + fmtCoord(data.z) + '</span>');
+    html += ovField('Heading', '<span class="ov-val num">' + fmtCoord(data.rotZ) + '°</span>');
+    html += ovField('Time', '<span class="ov-val">' + escapeHtml(data.timeString || '—') + '</span>');
+    html += '</div></div>';
+
+    // ── Nearby section ──────────────────────────────────────────────────
+    var total = data.actorCount || 0;
+    var combat = data.combatCount || 0;
+    html += '<div class="ov-section">';
+    html += '<div class="ov-title">Nearby Actors — ' + total + ' total' +
+        (combat > 0 ? ' · <span style="color:#f85149">' + combat + ' in combat</span>' : '') + '</div>';
+    html += '<div class="ov-actors">';
+    var nearest = data.nearest || [];
+    if (!nearest.length) {
+        html += '<div class="ov-actor-row"><span style="color:#567;font-size:12px">None in range</span></div>';
+    } else {
+        nearest.forEach(function(a) {
+            var dotCls = a.inCombat ? 'combat' : (a.isEssential ? 'essential' : (a.isProtected ? 'protected' : 'idle'));
+            html += '<div class="ov-actor-row">';
+            html += '<div class="ov-dot ' + dotCls + '"></div>';
+            html += '<span class="ov-actor-name">' + escapeHtml(a.name || '?') + '</span>';
+            if (a.inCombat) html += '<span class="c-pill combat" style="font-size:10px">combat</span>';
+            else if (a.isEssential) html += '<span class="c-pill ess" style="font-size:10px">ess</span>';
+            else if (a.isProtected) html += '<span class="c-pill prot" style="font-size:10px">prot</span>';
+            html += '<span class="ov-actor-dist">' + Math.round(a.dist || 0) + 'u</span>';
+            html += '</div>';
+        });
+    }
+    html += '</div></div>';
+    scroll.innerHTML = html;
+}
+
+function ovField(label, valueHtml, full) {
+    return '<div class="ov-field' + (full ? ' full' : '') + '">' +
+        '<span class="ov-key">' + escapeHtml(label) + '</span>' +
+        '<span class="ov-val">' + valueHtml + '</span></div>';
+}
+function fmtCoord(v) {
+    if (v === null || v === undefined) return '—';
+    return Math.round(v).toLocaleString();
+}
+
+// ── VIEWS TAB ──────────────────────────────────────────────────────────────
+function refreshViews() {
+    document.getElementById('views-hint') && (document.getElementById('views-hint').textContent = 'Loading…');
+    prismaGetViews('{}');
+}
+
+
+// ---- krypt funciton
+function safePull(valueFromBridge) {
+    try {
+        return BigInt(valueFromBridge);
+    } catch (e) {
+        console.error("safePull failed: Could not convert to BigInt", valueFromBridge);
+        return 0n;
+    }
+}
+
+function viewsResult(json) {
+    const safeJson = json.replace(/: ?(\d{18,20})/g, ': "$1"');
+
+    // changes down
+
+    let arr;
+    try {
+        arr = JSON.parse(safeJson);
+    } catch (e) {
+        console.error("Parse error:", e);
+        arr = [];
+    }
+    // changes up 
+
+    const scroll = document.getElementById('views-scroll');
+    scroll.innerHTML = '';
+    if (!arr.length) {
+        scroll.innerHTML = '<div id="views-hint">No views found.</div>';
+        return;
+    }
+    arr.forEach(v => {
+        const row = document.createElement('div');
+        row.className = 'view-row';
+        row.innerHTML =
+            '<span class="view-name">' + escapeHtml(v.name || '?') + '</span>' +
+            '<span class="view-id">' + escapeHtml(String(v.id || 0)) + '</span>' +
+            '<button class="view-copy" onclick="copyText(\'' + escapeHtml(String(v.id||0)) + '\', this)">Copy ID</button>' +
+            '<button class="view-use" onclick="useViewInConsole(\'' + escapeHtml(String(v.id||0)) + '\')">Use in Console</button>';
+        scroll.appendChild(row);
+    });
+}
+
+function useViewInConsole(id) {
+    document.getElementById('con-viewid').value = id;
+    switchTab('console');
+}
+
+function copyText(text, btn) {
+    flashCopy(btn || null, text);
+}
+
+// ── CROSSHAIR BODY ─────────────────────────────────────────────────────────
+function buildCrosshairBody(data) {
+    var h = buildGenericFields(data);
+    var fid = data && data.baseFormID && data.baseFormID !== '00000000' ? data.baseFormID : null;
+    if (fid) {
+        h += '<div style="padding:4px 10px 8px;">' +
+             '<button class="c-tbtn" onclick="findFormInLeveledLists(\'' + fid + '\')">→ Find Base Form in Leveled Lists</button>' +
+             '</div>';
+    }
+    return h;
+}
+
+// ── LEVELED LISTS TAB ──────────────────────────────────────────────────────
+var llData = null;
+var llFindData = null;
+var llRefsData = null;
+var llChainData = null;
+var llSubtab = 'browse';
+var llTypeFilter = 'all';
+var llSimLevel = 0;
+var llCatFilter = 'all';
+var llEntriesCache = {};  // formID -> {formID, baseCount, scriptCount, entries:[]}
+var llMap = {};           // formID -> ll header object
+var LL_SUBTABS = ['browse','find','refs','chain','robco'];
+
+function switchLLSubtab(name) {
+    llSubtab = name;
+    LL_SUBTABS.forEach(function(n) {
+        var btn = document.getElementById('llst-' + n);
+        if (btn) btn.classList.toggle('active', n === name);
+    });
+    var isBrowse = name === 'browse';
+    document.getElementById('ll-toolbar').style.display   = isBrowse ? 'flex' : 'none';
+    document.getElementById('ll-type-bar').style.display  = isBrowse ? 'flex' : 'none';
+    document.getElementById('ll-cat-bar').style.display   = isBrowse ? 'flex' : 'none';
+    document.getElementById('ll-find-bar').style.display  = name === 'find'   ? 'flex' : 'none';
+    document.getElementById('ll-refs-bar').style.display  = name === 'refs'   ? 'flex' : 'none';
+    document.getElementById('ll-chain-bar').style.display = name === 'chain'  ? 'flex' : 'none';
+    document.getElementById('ll-robco-bar').style.display = name === 'robco'  ? 'flex' : 'none';
+    var grid = document.getElementById('ll-grid');
+    if      (name === 'browse') { if (llData)      renderLLCards(llData);      else grid.innerHTML = '<p class="data-placeholder">Click ↺ Scan to load all leveled lists.</p>'; }
+    else if (name === 'find')   { if (llFindData)  renderLLFindCards(llFindData); else grid.innerHTML = '<p class="data-placeholder">Enter a FormID and click Find.</p>'; }
+    else if (name === 'refs')   { if (llRefsData)  renderLLRefsCards(llRefsData); else grid.innerHTML = '<p class="data-placeholder">Enter a FormID and click Find Refs.</p>'; }
+    else if (name === 'chain')  { if (llChainData) renderLLChain(llChainData);    else grid.innerHTML = '<p class="data-placeholder">Enter an LL FormID and click Resolve Chain.</p>'; }
+    else if (name === 'robco')  { grid.innerHTML = '<p class="data-placeholder">Click ↺ Load RobCo Logs.</p>'; }
+}
+
+function loadLeveledLists() {
+    document.getElementById('ll-grid').innerHTML = '<p class="data-placeholder">Scanning leveled lists…</p>';
+    document.getElementById('ll-summary').textContent = '';
+    prismaGameData(JSON.stringify({ category: 'levelist' }));
+}
+
+function doFindFormInLLs(formIdOverride) {
+    var raw = formIdOverride || document.getElementById('ll-find-input').value.trim();
+    var hex = raw.replace(/^0x/i, '').toUpperCase();
+    if (!hex) return;
+    document.getElementById('ll-grid').innerHTML = '<p class="data-placeholder">Searching for 0x' + escapeHtml(hex) + '…</p>';
+    document.getElementById('ll-find-summary').textContent = '';
+    prismaGameData(JSON.stringify({ category: 'levelist_form', formId: hex.toLowerCase() }));
+}
+
+function findFormInLeveledLists(formId) {
+    switchTab('levelist');
+    switchLLSubtab('find');
+    document.getElementById('ll-find-input').value = formId;
+    doFindFormInLLs(formId);
+}
+
+function loadRobCoPatches() {
+    document.getElementById('ll-grid').innerHTML = '<p class="data-placeholder">Reading RobCo files…</p>';
+    document.getElementById('ll-robco-summary').textContent = '';
+    prismaGameData(JSON.stringify({ category: 'robco' }));
+}
+
+function setLLTypeFilter(type) {
+    llTypeFilter = type;
+    document.getElementById('ll-type-all').classList.toggle('active', type === 'all');
+    document.getElementById('ll-type-lvli').classList.toggle('active', type === 'LVLI');
+    document.getElementById('ll-type-lvln').classList.toggle('active', type === 'LVLN');
+    document.getElementById('ll-type-lvsp').classList.toggle('active', type === 'LVSP');
+    applyAllLLFilters();
+}
+
+// Category ID → button element ID suffix
+var LL_CAT_IDS = {
+    'all':'all','Weapons':'weapons','Armor':'armor','Ammo':'ammo',
+    'Chems/Aid':'chems','Junk/Misc':'misc','Collectibles':'collectibles',
+    'NPCs':'npcs','Spells':'spells','Nested':'nested','Mixed':'mixed','Empty':'empty'
+};
+
+function setLLCatFilter(cat) {
+    llCatFilter = cat;
+    Object.keys(LL_CAT_IDS).forEach(function(k) {
+        var btn = document.getElementById('ll-cat-' + LL_CAT_IDS[k]);
+        if (btn) btn.classList.toggle('active', k === cat);
+    });
+    applyAllLLFilters();
+}
+
+var llFilterTimer = null;
+function applyLLFilter() {
+    clearTimeout(llFilterTimer);
+    llFilterTimer = setTimeout(applyAllLLFilters, 120);
+}
+
+function applyAllLLFilters() {
+    var q             = (document.getElementById('ll-filter').value || '').toLowerCase();
+    var conflictsOnly = document.getElementById('ll-conflicts-only').checked;
+    var emptyOnly     = document.getElementById('ll-empty-only').checked;
+    var shown = 0, total = 0;
+    document.querySelectorAll('#ll-grid .card').forEach(function(card) {
+        total++;
+        var show = true;
+        if (llTypeFilter !== 'all' && card.dataset.type     !== llTypeFilter) show = false;
+        if (llCatFilter  !== 'all' && card.dataset.category !== llCatFilter)  show = false;
+        if (conflictsOnly && card.dataset.conflict !== '1') show = false;
+        if (emptyOnly     && card.dataset.empty    !== '1') show = false;
+        if (q && !(card.dataset.text || '').includes(q)) show = false;
+        card.style.display = show ? '' : 'none';
+        if (show) shown++;
+    });
+    var countEl = document.querySelector('#ll-grid .card-toolbar span');
+    if (countEl && llData) {
+        var txt = shown + ' / ' + (llData.total || total) + ' lists';
+        if (llCatFilter !== 'all')    txt += ' [' + llCatFilter + ']';
+        if (llData.conflictCount)     txt += ' · ' + llData.conflictCount + ' conflicts';
+        countEl.textContent = txt;
+    }
+}
+
+function renderLLCards(data) {
+    var grid = document.getElementById('ll-grid');
+    grid.innerHTML = '';
+    if (!data) { grid.innerHTML = '<p class="data-placeholder">No data.</p>'; return; }
+    if (data.error) { grid.innerHTML = '<p class="data-placeholder">Error: ' + escapeHtml(String(data.error)) + '</p>'; return; }
+
+    var lists = data.lists || [];
+
+    var toolbar = document.createElement('div');
+    toolbar.className = 'card-toolbar';
+    var cs = document.createElement('span');
+    cs.textContent = lists.length + ' lists';  // updated by applyAllLLFilters
+    toolbar.appendChild(cs);
+    var expBtn = document.createElement('button');
+    expBtn.className = 'c-tbtn'; expBtn.textContent = 'Expand All';
+    expBtn.onclick = function() { grid.querySelectorAll('.card:not([style*="none"])').forEach(function(c){c.classList.add('open');}); };
+    toolbar.appendChild(expBtn);
+    var colBtn = document.createElement('button');
+    colBtn.className = 'c-tbtn'; colBtn.textContent = 'Collapse All';
+    colBtn.onclick = function() { grid.querySelectorAll('.card').forEach(function(c){c.classList.remove('open');}); };
+    toolbar.appendChild(colBtn);
+    grid.appendChild(toolbar);
+
+    // Build all cards; applyAllLLFilters handles show/hide so no pre-filtering here
+    var frag = document.createDocumentFragment();
+    lists.forEach(function(ll) { frag.appendChild(buildLLCard(ll)); });
+    grid.appendChild(frag);
+    applyAllLLFilters();  // apply current filter state to the freshly-built cards
+}
+
+var LL_CAT_COLORS = {
+    'Weapons':      '#f85149', 'Armor':       '#79c0ff', 'Ammo':      '#e3b341',
+    'Chems/Aid':    '#3fb950', 'Junk/Misc':   '#8b949e', 'Collectibles':'#d2a8ff',
+    'NPCs':         '#ff7b72', 'Spells':      '#d2a8ff', 'Nested':    '#56d364',
+    'Mixed':        '#8b949e', 'Empty':       '#3d444d'
+};
+
+function buildLLCard(ll) {
+    var card = document.createElement('div');
+    card.className = 'card';
+    card.dataset.formid   = ll.formID;
+    card.dataset.type     = ll.type || '';
+    card.dataset.category = ll.category || 'Mixed';
+    card.dataset.conflict = ll.hasConflict ? '1' : '0';
+    card.dataset.empty    = (!ll.baseCount && !ll.scriptCount) ? '1' : '0';
+    card.dataset.text     = ((ll.editorID || '') + ' ' + (ll.name || '') + ' ' + (ll.masterFile || '') + ' ' + (ll.category || '') + ' ' + (ll.overriders || []).join(' ')).toLowerCase();
+    if (ll.hasConflict) card.classList.add('sev-hi');
+    var typeCls = ll.type === 'LVLI' ? 'esl' : ll.type === 'LVLN' ? 'esm' : 'esp';
+    var totalEntries = (ll.baseCount || 0) + (ll.scriptCount || 0);
+    var cat = ll.category || 'Mixed';
+    var catColor = LL_CAT_COLORS[cat] || '#8b949e';
+    var catBadge = '<span style="display:inline-block;padding:1px 6px;border-radius:10px;font-size:10px;' +
+        'color:' + catColor + ';border:1px solid ' + catColor + ';opacity:0.85;">' + escapeHtml(cat) + '</span>';
+    var scriptBadge = ll.scriptCount > 0
+        ? '<span class="c-pill" style="background:#2a1a3d;color:#d2a8ff;border:1px solid #4a2a6a">+' + ll.scriptCount + ' scripted</span>'
+        : '';
+    var conflictBadge = ll.hasConflict
+        ? '<span class="c-pill" style="background:#3d1f1f;color:#f85149;border:1px solid #6e2c2c">conflict</span>'
+        : '';
+    var hdr = document.createElement('div');
+    hdr.className = 'card-hdr';
+    hdr.innerHTML =
+        '<span class="card-chevron">▶</span>' +
+        '<span class="card-name">' + escapeHtml(ll.editorID || ll.name || ll.formID || '(unnamed)') + '</span>' +
+        '<span class="c-pill ' + typeCls + '">' + escapeHtml(ll.type || 'LL') + '</span>' +
+        catBadge +
+        (ll.name && ll.name !== ll.editorID ? '<span class="card-muted">' + escapeHtml(ll.name) + '</span>' : '') +
+        '<span class="card-muted">' + totalEntries + ' entr' + (totalEntries !== 1 ? 'ies' : 'y') + '</span>' +
+        scriptBadge + conflictBadge +
+        '<span class="card-muted" style="font-size:11px">' + escapeHtml(ll.formID || '') + '</span>';
+    var body = document.createElement('div');
+    body.className = 'card-body';
+    hdr.onclick = function() {
+        var wasOpen = card.classList.contains('open');
+        card.classList.toggle('open');
+        if (!wasOpen) {
+            var cached = llEntriesCache[ll.formID];
+            if (cached) {
+                body.innerHTML = buildLLCardBody(ll, cached);
+            } else {
+                body.innerHTML = '<p class="data-placeholder" style="padding:6px 10px;font-size:12px">Loading entries…</p>';
+                prismaGameData(JSON.stringify({ category: 'levelist_entries', formId: ll.formID.toLowerCase() }));
+            }
+        }
+    };
+    card.appendChild(hdr);
+    card.appendChild(body);
+    return card;
+}
+
+// ll = header object from scan; entData = {formID, entries:[]} from lazy load (may be null)
+function buildLLCardBody(ll, entData) {
+    var h = '<div class="c-fields">';
+    h += fld('formID', ll.formID) + fld('editorID', ll.editorID);
+    h += fld('type', ll.type) + fld('masterFile', ll.masterFile);
+    h += fld('chanceNone', ll.chanceNone + '%') + fld('flags', (ll.flags||[]).join(', ') || 'none');
+    h += fld('baseCount', ll.baseCount) + fld('scriptCount', ll.scriptCount);
+    if (ll.hasConflict && (ll.overriders||[]).length) {
+        h += '<div class="c-sec">Override Conflict — ' + ll.overriders.length + ' plugin(s)</div>';
+        ll.overriders.forEach(function(o) {
+            h += '<div class="c-field full"><span class="c-fk"></span><span class="c-fv str" style="color:#f0a070">' + escapeHtml(o) + '</span></div>';
+        });
+    }
+    // Action buttons
+    h += '<div class="c-field full" style="gap:4px;flex-wrap:wrap;">'
+       + '<button class="c-tbtn" onclick="findFormInLeveledLists(\'' + ll.formID + '\')">Find Form in LLs</button>'
+       + '<button class="c-tbtn" onclick="llGoToRefs(\'' + ll.formID + '\')">→ Find Refs</button>'
+       + '<button class="c-tbtn" onclick="llGoToChain(\'' + ll.formID + '\')">→ Chain View</button>'
+       + '</div>';
+    h += '</div>';
+    if (!entData) {
+        h += '<div style="padding:4px 10px;color:#567;font-size:12px">Entries load on expand…</div>';
+        return h;
+    }
+    if (entData.error) {
+        h += '<div style="padding:4px 10px;color:#f85149;font-size:12px">' + escapeHtml(entData.error) + '</div>';
+        return h;
+    }
+    // Level simulator
+    var simHtml = buildLLSimSection(ll, entData);
+    if (simHtml) h += simHtml;
+    var entries  = (entData.entries||[]).filter(function(e){ return !e.fromScript; });
+    var scripted = (entData.entries||[]).filter(function(e){ return  e.fromScript; });
+    if (entries.length) {
+        h += '<div class="c-sec">Base Entries (' + entries.length + ')</div>';
+        h += buildLLEntryTable(entries);
+    }
+    if (scripted.length) {
+        h += '<div class="c-sec" style="color:#d2a8ff;">Script-Injected Entries (' + scripted.length + ')</div>';
+        h += buildLLEntryTable(scripted);
+    }
+    if (!entries.length && !scripted.length)
+        h += '<div style="padding:4px 10px;color:#567;font-size:12px">(empty list)</div>';
+    return h;
+}
+
+function buildLLSimSection(ll, entData) {
+    if (!llSimLevel || !entData || !entData.entries || !entData.entries.length) return '';
+    var level = llSimLevel;
+    var flags = ll.flags || [];
+    var calcFromAll = flags.indexOf('calcFromAllLevels') >= 0;
+    var useAll      = flags.indexOf('useAll') >= 0;
+    var chanceNone  = ll.chanceNone || 0;
+    var allEntries  = entData.entries;
+    var qualifying  = allEntries.filter(function(e) { return (e.level || 0) <= level; });
+    if (!calcFromAll && qualifying.length > 0) {
+        var maxLvl = Math.max.apply(null, qualifying.map(function(e){ return e.level || 0; }));
+        qualifying = qualifying.filter(function(e){ return (e.level || 0) === maxLvl; });
+    }
+    if (!qualifying.length)
+        return '<div style="background:#1a0a0a;border:1px solid #3a1a1a;border-radius:3px;padding:5px 8px;margin:4px 8px 2px;font-size:12px;color:#f85149">No entries qualify at level ' + level + '</div>';
+    var spawnChance = 100 - chanceNone;
+    var h = '<div style="background:#0a140a;border:1px solid #1a4a1a;border-radius:3px;padding:5px 8px;margin:4px 8px 2px;">';
+    h += '<div style="color:#3fb950;font-size:12px;font-weight:bold;margin-bottom:3px;">Level ' + level + ' → ' + qualifying.length + ' entr' + (qualifying.length!==1?'ies':'y');
+    if (chanceNone > 0) h += ' · spawn ' + spawnChance + '%';
+    if (useAll)      h += ' · <span style="color:#79c0ff">useAll</span>';
+    if (calcFromAll) h += ' · <span style="color:#e3b341">calcFromAll</span>';
+    if (!useAll)     h += ' · picks 1';
+    h += '</div>';
+    qualifying.forEach(function(e) {
+        var ec = Math.max(0, 100 - (e.chanceNone || 0));
+        h += '<div style="color:#c9d1d9;font-size:11px;padding:1px 4px;">';
+        if (e.fromScript) h += '<span style="color:#d2a8ff">[S]</span> ';
+        h += escapeHtml(e.name || e.formID || '?');
+        h += ' <span style="color:#8b949e">×' + (e.count||1) + '</span>';
+        if (e.chanceNone > 0) h += ' <span style="color:#d29922">(' + ec + '%)</span>';
+        h += '</div>';
+    });
+    h += '</div>';
+    return h;
+}
+
+function updateLLSim() {
+    llSimLevel = parseInt(document.getElementById('ll-sim-level').value) || 0;
+    document.querySelectorAll('#ll-grid .card.open').forEach(function(card) {
+        var fid = card.dataset.formid;
+        if (!fid || !llMap[fid] || !llEntriesCache[fid]) return;
+        var body = card.querySelector('.card-body');
+        if (body) body.innerHTML = buildLLCardBody(llMap[fid], llEntriesCache[fid]);
+    });
+}
+
+function llGoToRefs(formId) {
+    switchTab('levelist');
+    switchLLSubtab('refs');
+    document.getElementById('ll-refs-input').value = formId;
+    loadLLRefs(formId);
+}
+function llGoToChain(formId) {
+    switchTab('levelist');
+    switchLLSubtab('chain');
+    document.getElementById('ll-chain-input').value = formId;
+    loadLLChain(formId);
+}
+
+function buildLLEntryTable(entries) {
+    // Count how many times each formID appears — duplicates get a warning
+    var idCount = {};
+    entries.forEach(function(e){ idCount[e.formID] = (idCount[e.formID] || 0) + 1; });
+    var h = '<div style="overflow-x:auto;">' +
+        '<table style="width:100%;border-collapse:collapse;font-size:11px;font-family:Consolas,monospace;">' +
+        '<thead><tr style="border-bottom:1px solid #21262d;">' +
+        '<th style="text-align:left;color:#567;padding:2px 6px;">FormID</th>' +
+        '<th style="text-align:left;color:#567;padding:2px 6px;">Name</th>' +
+        '<th style="text-align:left;color:#567;padding:2px 6px;">Type</th>' +
+        '<th style="text-align:right;color:#567;padding:2px 6px;">Lvl</th>' +
+        '<th style="text-align:right;color:#567;padding:2px 6px;">Cnt</th>' +
+        '<th style="text-align:right;color:#567;padding:2px 6px;">Spawn%</th>' +
+        '</tr></thead><tbody>';
+    entries.forEach(function(e) {
+        var isDupe = idCount[e.formID] > 1;
+        var nc = e.fromScript ? 'color:#d2a8ff' : (isDupe ? 'color:#e3b341' : 'color:#c9d1d9');
+        var rowBg = isDupe ? 'background:#1a1500;' : '';
+        var spawn = Math.max(0, 100 - (e.chanceNone || 0));
+        var dupeMark = isDupe ? ' <span style="color:#d29922;font-size:9px">×' + idCount[e.formID] + '</span>' : '';
+        h += '<tr style="border-bottom:1px solid #0d180d;' + rowBg + '">' +
+            '<td style="padding:2px 6px;color:#8b949e;font-size:10px">' + escapeHtml(e.formID||'') + '</td>' +
+            '<td style="padding:2px 6px;' + nc + '">' + escapeHtml(e.name||'') + dupeMark + '</td>' +
+            '<td style="padding:2px 6px;color:#79c0ff">' + escapeHtml(e.type||'') + '</td>' +
+            '<td style="padding:2px 6px;text-align:right;color:#79c0ff">' + (e.level||0) + '</td>' +
+            '<td style="padding:2px 6px;text-align:right;color:#79c0ff">' + (e.count||0) + '</td>' +
+            '<td style="padding:2px 6px;text-align:right;color:' + (spawn < 50 ? '#d29922' : '#3fb950') + '">' + spawn + '%</td>' +
+            '</tr>';
+    });
+    return h + '</tbody></table></div>';
+}
+
+function renderLLFindCards(data) {
+    var grid = document.getElementById('ll-grid');
+    grid.innerHTML = '';
+    if (!data) { grid.innerHTML = '<p class="data-placeholder">No data.</p>'; return; }
+    if (data.error) { grid.innerHTML = '<p class="data-placeholder">Error: ' + escapeHtml(String(data.error)) + '</p>'; return; }
+    var targetFid = data.targetFormID || '?';
+    document.getElementById('ll-find-summary').textContent =
+        data.count + ' LL' + (data.count !== 1 ? 's' : '') + ' reference this form';
+    var lists = data.lists || [];
+    if (!lists.length) {
+        grid.innerHTML = '<p class="data-placeholder">0x' + escapeHtml(targetFid) + ' is not referenced in any leveled list.</p>';
+        return;
+    }
+    var toolbar = document.createElement('div');
+    toolbar.className = 'card-toolbar';
+    var cs = document.createElement('span');
+    cs.textContent = 'Form 0x' + targetFid + ' appears in ' + lists.length + ' leveled list' + (lists.length !== 1 ? 's' : '');
+    toolbar.appendChild(cs);
+    grid.appendChild(toolbar);
+    lists.forEach(function(ll) {
+        var card = document.createElement('div');
+        card.className = 'card';
+        var typeCls = ll.type === 'LVLI' ? 'esl' : ll.type === 'LVLN' ? 'esm' : 'esp';
+        var hdr = document.createElement('div');
+        hdr.className = 'card-hdr';
+        hdr.innerHTML =
+            '<span class="card-chevron">▶</span>' +
+            '<span class="card-name">' + escapeHtml(ll.editorID || ll.name || ll.formID || '(unnamed)') + '</span>' +
+            '<span class="c-pill ' + typeCls + '">' + escapeHtml(ll.type || 'LL') + '</span>' +
+            '<span class="card-muted">' + (ll.matchingEntries||[]).length + ' match' + ((ll.matchingEntries||[]).length !== 1 ? 'es' : '') + '</span>' +
+            '<span class="card-muted" style="font-size:11px">' + escapeHtml(ll.formID || '') + '</span>';
+        hdr.onclick = function() { card.classList.toggle('open'); };
+        var body = document.createElement('div');
+        body.className = 'card-body';
+        var bh = '<div class="c-fields">';
+        bh += fld('llFormID', ll.formID) + fld('editorID', ll.editorID);
+        bh += fld('type', ll.type) + fld('masterFile', ll.masterFile);
+        var matches = ll.matchingEntries || [];
+        if (matches.length) {
+            bh += '<div class="c-sec">Matching Entries (' + matches.length + ')</div>';
+            matches.forEach(function(e) {
+                var badge = e.fromScript ? ' <span class="c-pill" style="background:#2a1a3d;color:#d2a8ff;border:1px solid #4a2a6a;font-size:10px">scripted</span>' : '';
+                bh += '<div class="c-field full"><span class="c-fk">Lvl ' + e.level + ' ×' + e.count + '</span>' +
+                      '<span class="c-fv str">chanceNone=' + e.chanceNone + badge + '</span></div>';
+            });
+        }
+        body.innerHTML = bh + '</div>';
+        card.appendChild(hdr);
+        card.appendChild(body);
+        grid.appendChild(card);
+    });
+}
+
+function renderRobCoData(data) {
+    var grid = document.getElementById('ll-grid');
+    grid.innerHTML = '';
+    if (!data) { grid.innerHTML = '<p class="data-placeholder">No data.</p>'; return; }
+    if (data.error) { grid.innerHTML = '<p class="data-placeholder">Error: ' + escapeHtml(String(data.error)) + '</p>'; return; }
+    document.getElementById('ll-robco-summary').textContent = data.found ? '' : 'No RobCo files found';
+    if (!data.found) {
+        grid.innerHTML = '<div style="padding:12px 10px;">' +
+            '<div style="color:#8b949e;font-size:13px;margin-bottom:6px;">No RobCo Patcher files detected.</div>' +
+            '<div style="color:#567;font-size:12px;">Searched: <span style="color:#9df">' + escapeHtml(data.logDir||'') + '</span></div>' +
+            '<div style="color:#567;font-size:12px;margin-top:4px;">Also checked: Data\\F4SE\\Plugins\\ · Data\\MCM\\Config\\</div>' +
+            '</div>';
+        return;
+    }
+    var html = '';
+    (data.logs||[]).forEach(function(log) {
+        html += '<div class="ov-section" style="margin:4px 6px;">';
+        html += '<div class="ov-title">Log: ' + escapeHtml(log.file||'') + '</div>';
+        html += '<div style="font-family:Consolas,monospace;font-size:11px;max-height:320px;overflow-y:auto;padding:4px 6px;">';
+        (log.lines||[]).forEach(function(line) {
+            var c = line.toLowerCase().includes('error') ? '#f85149' :
+                    line.toLowerCase().includes('warn')  ? '#d29922' : '#8b949e';
+            html += '<div style="color:' + c + ';padding:1px 0;border-bottom:1px solid #0d180d;word-break:break-all">' + escapeHtml(line) + '</div>';
+        });
+        html += '</div></div>';
+    });
+    (data.patchFiles||[]).forEach(function(pf) {
+        html += '<div class="ov-section" style="margin:4px 6px;">';
+        html += '<div class="ov-title">Config: ' + escapeHtml(pf.path||'') + '</div>';
+        // Try to parse and render as structured RobCo patch
+        var structured = tryRenderRobCoPatch(pf.content||'');
+        if (structured) {
+            html += structured;
+        } else {
+            html += '<pre style="font-size:11px;color:#9df;padding:6px 8px;overflow-x:auto;white-space:pre-wrap;word-break:break-all;max-height:320px;overflow-y:auto;">' +
+                escapeHtml(pf.content||'(empty)') + '</pre>';
+        }
+        html += '</div>';
+    });
+    grid.innerHTML = html || '<p class="data-placeholder">Files found but empty.</p>';
+}
+
+// ── RobCo structured patch renderer ───────────────────────────────────────
+function tryRenderRobCoPatch(content) {
+    if (!content || !content.trim().startsWith('[') && !content.trim().startsWith('{')) return null;
+    var obj; try { obj = JSON.parse(content); } catch(e) { return null; }
+    if (!obj) return null;
+    // RobCo patch format: array of patch operations, or object with Operations/operations key
+    var ops = Array.isArray(obj) ? obj : (obj.Operations || obj.operations || obj.patches || null);
+    if (!ops || !Array.isArray(ops) || !ops.length) {
+        // Render as generic JSON tree
+        return '<div style="font-family:Consolas,monospace;font-size:11px;padding:4px 8px;max-height:280px;overflow-y:auto;">'
+             + renderRobCoJson(obj, 0) + '</div>';
+    }
+    var h = '<div style="font-family:Consolas,monospace;font-size:11px;padding:4px 8px;max-height:280px;overflow-y:auto;">';
+    h += '<div style="color:#8b949e;font-size:10px;margin-bottom:4px;">' + ops.length + ' operations</div>';
+    ops.forEach(function(op, i) {
+        var type = op.Type || op.type || op.operation || op.Operation || '?';
+        var target = op.Target || op.target || op.LeveledList || op.leveledList || op.Form || op.form || '';
+        var entries = op.Entries || op.entries || op.Items || op.items || [];
+        var typeColor = String(type).toLowerCase().includes('add') ? '#3fb950' :
+                        String(type).toLowerCase().includes('remove') ? '#f85149' : '#79c0ff';
+        h += '<div style="padding:3px 0;border-bottom:1px solid #0d180d;">';
+        h += '<span style="color:' + typeColor + ';font-weight:bold">' + escapeHtml(String(type)) + '</span>';
+        if (target) h += ' <span style="color:#e6edf3">' + escapeHtml(String(target)) + '</span>';
+        if (Array.isArray(entries) && entries.length) {
+            h += ' <span style="color:#567">(' + entries.length + ' item' + (entries.length!==1?'s':'') + ')</span>';
+            entries.forEach(function(e) {
+                var eName = (typeof e === 'string') ? e : (e.FormID||e.formID||e.Name||e.name||JSON.stringify(e));
+                h += '<div style="padding:1px 0 1px 16px;color:#8b949e">' + escapeHtml(String(eName)) + '</div>';
+            });
+        }
+        h += '</div>';
+    });
+    return h + '</div>';
+}
+
+function renderRobCoJson(obj, depth) {
+    if (depth > 4) return '<span style="color:#567">…</span>';
+    if (obj === null) return '<span style="color:#567">null</span>';
+    if (typeof obj === 'boolean') return '<span style="color:#3fb950">' + obj + '</span>';
+    if (typeof obj === 'number')  return '<span style="color:#79c0ff">' + obj + '</span>';
+    if (typeof obj === 'string')  return '<span style="color:#e3b341">"' + escapeHtml(obj) + '"</span>';
+    if (Array.isArray(obj)) {
+        if (!obj.length) return '<span style="color:#567">[]</span>';
+        var h = '[';
+        obj.slice(0,20).forEach(function(v,i){ if(i) h+=', '; h+=renderRobCoJson(v,depth+1); });
+        if (obj.length>20) h+='…';
+        return h + ']';
+    }
+    var keys = Object.keys(obj);
+    var h = '';
+    keys.slice(0,10).forEach(function(k) {
+        h += '<div style="padding-left:' + (depth*12) + 'px">'
+           + '<span style="color:#8b949e">' + escapeHtml(k) + '</span>: '
+           + renderRobCoJson(obj[k], depth+1) + '</div>';
+    });
+    if (keys.length>10) h += '<div style="color:#567;padding-left:' + (depth*12) + 'px">…</div>';
+    return h;
+}
+
+// ── LL Refs (reverse lookup) ───────────────────────────────────────────────
+function loadLLRefs(formIdOverride) {
+    var raw = formIdOverride || document.getElementById('ll-refs-input').value.trim();
+    var hex = raw.replace(/^0x/i,'').toUpperCase();
+    if (!hex) return;
+    document.getElementById('ll-grid').innerHTML = '<p class="data-placeholder">Scanning refs for 0x' + escapeHtml(hex) + '…</p>';
+    document.getElementById('ll-refs-summary').textContent = '';
+    prismaGameData(JSON.stringify({ category: 'levelist_refs', formId: hex.toLowerCase() }));
+}
+
+function renderLLRefsCards(data) {
+    var grid = document.getElementById('ll-grid');
+    grid.innerHTML = '';
+    if (!data) { grid.innerHTML = '<p class="data-placeholder">No data.</p>'; return; }
+    if (data.error) { grid.innerHTML = '<p class="data-placeholder">Error: ' + escapeHtml(String(data.error)) + '</p>'; return; }
+    var total = (data.llCount || 0) + (data.contCount || 0);
+    document.getElementById('ll-refs-summary').textContent =
+        (data.llCount||0) + ' parent LL' + ((data.llCount||0)!==1?'s':'') +
+        ' · ' + (data.contCount||0) + ' container' + ((data.contCount||0)!==1?'s':'');
+    if (!total) {
+        grid.innerHTML = '<p class="data-placeholder">0x' + escapeHtml(data.targetFormID||'?') + ' is not referenced anywhere.</p>';
+        return;
+    }
+    var h = '';
+    var pLists = data.parentLists || [];
+    if (pLists.length) {
+        h += '<div class="card-toolbar"><span>Parent Leveled Lists (' + pLists.length + ')</span></div>';
+        pLists.forEach(function(ll) {
+            var typeCls = ll.type==='LVLI'?'esl':ll.type==='LVLN'?'esm':'esp';
+            h += '<div class="card" style="cursor:pointer" onclick="llGoToChain(\'' + ll.formID + '\')">'
+               + '<div class="card-hdr">'
+               + '<span class="card-name">' + escapeHtml(ll.editorID||ll.name||ll.formID||'?') + '</span>'
+               + '<span class="c-pill ' + typeCls + '">' + escapeHtml(ll.type||'LL') + '</span>'
+               + '<span class="card-muted">' + escapeHtml(ll.masterFile||'') + '</span>'
+               + '<span class="card-muted" style="font-size:11px">' + escapeHtml(ll.formID||'') + '</span>'
+               + '</div></div>';
+        });
+    }
+    var conts = data.containers || [];
+    if (conts.length) {
+        h += '<div class="card-toolbar"><span>Containers (' + conts.length + ')</span></div>';
+        conts.forEach(function(c) {
+            h += '<div class="card">'
+               + '<div class="card-hdr">'
+               + '<span class="card-name">' + escapeHtml(c.name||c.editorID||c.formID||'?') + '</span>'
+               + '<span class="c-pill idle">CONT</span>'
+               + '<span class="card-muted">count=' + (c.count||0) + '</span>'
+               + '<span class="card-muted">' + escapeHtml(c.masterFile||'') + '</span>'
+               + '<span class="card-muted" style="font-size:11px">' + escapeHtml(c.formID||'') + '</span>'
+               + '</div></div>';
+        });
+    }
+    grid.innerHTML = h || '<p class="data-placeholder">No references found.</p>';
+}
+
+// ── LL Chain (recursive resolver) ─────────────────────────────────────────
+function loadLLChain(formIdOverride) {
+    var raw = formIdOverride || document.getElementById('ll-chain-input').value.trim();
+    var hex = raw.replace(/^0x/i,'').toUpperCase();
+    if (!hex) return;
+    document.getElementById('ll-grid').innerHTML = '<p class="data-placeholder">Resolving chain for 0x' + escapeHtml(hex) + '…</p>';
+    document.getElementById('ll-chain-summary').textContent = '';
+    prismaGameData(JSON.stringify({ category: 'levelist_chain', formId: hex.toLowerCase() }));
+}
+
+function renderLLChain(data) {
+    var grid = document.getElementById('ll-grid');
+    grid.innerHTML = '';
+    if (!data) { grid.innerHTML = '<p class="data-placeholder">No data.</p>'; return; }
+    if (data.error) { grid.innerHTML = '<p class="data-placeholder">Error: ' + escapeHtml(String(data.error)) + '</p>'; return; }
+    var h = '<div style="padding:6px 8px;font-family:Consolas,monospace;font-size:12px;">';
+    if (data.chain) h += renderChainNode(data.chain, 0);
+    h += '</div>';
+    grid.innerHTML = h;
+}
+
+function renderChainNode(node, depth) {
+    if (!node) return '';
+    var indent = depth * 18;
+    var typeColor = node.type==='LVLI'?'#79c0ff':node.type==='LVLN'?'#d2a8ff':'#e3b341';
+    var h = '<div style="padding:2px 0 2px ' + indent + 'px;">';
+    h += '<span style="color:' + typeColor + ';font-weight:bold">' + escapeHtml(node.editorID||node.formID||'?') + '</span>';
+    h += ' <span style="color:#567;font-size:10px">[' + escapeHtml(node.type||'LL') + ' ' + escapeHtml(node.formID||'') + ']</span>';
+    if (node.chanceNone > 0) h += ' <span style="color:#d29922;font-size:10px">none=' + node.chanceNone + '%</span>';
+    var flags = (node.flags||[]);
+    if (flags.length) h += ' <span style="color:#567;font-size:10px">' + flags.join(',') + '</span>';
+    if (node.loop)      h += ' <span style="color:#f85149;font-size:10px">[LOOP]</span>';
+    if (node.truncated) h += ' <span style="color:#d29922;font-size:10px">[max depth]</span>';
+    h += '</div>';
+    (node.children||[]).forEach(function(child) {
+        var ci = (depth + 1) * 18;
+        h += '<div style="padding:1px 0 1px ' + ci + 'px;border-left:1px solid #21262d;">';
+        var lvlStr = 'Lvl ' + (child.level||0) + ' ×' + (child.count||1);
+        h += '<span style="color:#8b949e;font-size:10px">' + lvlStr + '</span> ';
+        if (child.fromScript) h += '<span style="color:#d2a8ff;font-size:10px">[S]</span> ';
+        if (child.isLL) {
+            if (child.chain) {
+                h += renderChainNode(child.chain, depth + 1);
+            } else {
+                var tc = child.type==='LVLI'?'#79c0ff':child.type==='LVLN'?'#d2a8ff':'#e3b341';
+                h += '<span style="color:' + tc + '">' + escapeHtml(child.editorID||child.formID||'?') + '</span>';
+                h += ' <span style="color:#567;font-size:10px">[' + escapeHtml(child.type||'LL') + ']</span>';
+                if (child.loop)      h += ' <span style="color:#f85149;font-size:10px">[LOOP]</span>';
+                if (child.truncated) h += ' <span style="color:#d29922;font-size:10px">[max depth]</span>';
+            }
+        } else {
+            h += '<span style="color:#c9d1d9">' + escapeHtml(child.name||child.editorID||child.formID||'?') + '</span>';
+            h += ' <span style="color:#567;font-size:10px">[' + escapeHtml(child.type||'') + ' ' + escapeHtml(child.formID||'') + ']</span>';
+        }
+        h += '</div>';
+    });
+    return h;
+}
+
+// ── LL Export ──────────────────────────────────────────────────────────────
+function exportLeveledLists() {
+    var btn = document.getElementById('ll-export-btn');
+    if (btn) { btn.textContent = 'Exporting…'; btn.disabled = true; }
+    prismaLLExport('{}');
+}
+window.llExportResult = function(json) {
+    var btn = document.getElementById('ll-export-btn');
+    var obj; try { obj = JSON.parse(json); } catch(e) { obj = {error:json}; }
+    if (btn) {
+        btn.disabled = false;
+        btn.textContent = obj.ok ? 'Exported!' : 'Error!';
+        btn.style.color = obj.ok ? '#6f6' : '#f85149';
+        setTimeout(function() { btn.textContent = 'Export'; btn.style.color = ''; }, 2200);
+    }
+    if (obj.ok)
+        document.getElementById('ll-summary').textContent =
+            'Exported ' + obj.count + ' LLs → Data/PrismaUI_F4/levelist_report.json';
+    else if (obj.error)
+        document.getElementById('ll-summary').textContent = 'Export failed: ' + obj.error;
+};
+
+// ── Utilities ──────────────────────────────────────────────────────────────
+function escapeHtml(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function setSelfViewId(id) {
+    document.getElementById('self-view-id').textContent = id;
+}
+</script>
+</body>
+</html>

@@ -367,10 +367,6 @@
 
 </div>
 <script>
-
-
-
-
     function tab(n) {
         ['p','b','l'].forEach(function(x) {
             document.getElementById('t'+x).classList.remove('active');
@@ -458,6 +454,21 @@
         lg('cj','C++→JS','init() — DOM ready');
     };
 
+
+    // replace all below - this is the heart that feeds into the view system.
+    // this is a work in progress that I gave up on, because I realized .prisma was empty at this point
+
+    console.log("DEBUG: Inspecting window.prisma...");
+    if (window.prisma) {
+        Object.keys(window.prisma).forEach(key => {
+            console.log("DEBUG: window.prisma has property -> " + key);
+        });
+    } else {
+        console.log("DEBUG: window.prisma is currently undefined!");
+    }
+
+    // replace all the above
+
     window.updateFocusLabel = function(msg) {
         var focused = msg.indexOf('Focused') !== -1;
         document.getElementById('focusLabel').textContent = msg;
@@ -468,13 +479,14 @@
     };
 
     function sendMsg() {
-        var val = document.getElementById('msgIn').value.trim();
+        var val = v // Tada ! right ?
         if (!val) return;
         var p = JSON.stringify({message:val});
-        lg('jc','JS→C++','sendDataToF4SE('+p+')');
+        lg('jc','JS→C++','sendDataToF4SE('+p+' Yeah I did it.)');
         window.sendDataToF4SE(p);
         document.getElementById('msgIn').value = '';
     }
+    
     function closePanel() { lg('jc','JS→C++','requestClose()'); window.requestClose(); }
     function testConsole() {
         console.log('[PrismaUI Example] console.log test — check F4SE log');
