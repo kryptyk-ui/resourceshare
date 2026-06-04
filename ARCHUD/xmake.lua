@@ -10,15 +10,15 @@
 
 includes("../lib/commonlibf4")
 
-target("PrismaUI-F4-Example-Plugin")
+target("ARCHUD")
     set_kind("shared")
     set_languages("c++23")
-    set_filename("PrismaUI-F4-Example-Plugin.dll")
+    set_filename("ARCHUD.dll")
 
     -- commonlibf4.plugin rule: generates F4SE_PLUGIN_VERSION data and sets install path
     -- from XSE_FO4_MODS_PATH / XSE_FO4_GAME_PATH env vars.
     add_rules("commonlibf4.plugin", {
-        name    = "PrismaUI-F4-Example-Plugin",
+        name    = "ARCHUD",
         author  = "PrismaUI",
         version = "1.0.0"
     })

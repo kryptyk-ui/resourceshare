@@ -9,10 +9,45 @@
 #include "PrismaUI_F4_API.h"
 #include "PrismaUI_F4_Helper.h"
 #include "keyhandler/keyhandler.h"
+#include "../../lib/commonlibf4/include/RE/Fallout.h"
 
 static PRISMA_UI_API::IVPrismaUI4* g_api  = nullptr;
 static PrismaView                   g_view = 0;
 static bool                         g_visible = false;
+
+void RegisterMyKeys(PrismaView view) {
+    const uint32_t MY_KEYS[] = { 0xDB, 0xDD, 0xDC };
+    for (int i = 0; i < 3; ++i) {
+        auto keyHandle = KeyHandler::GetSingleton()->Register(MY_KEYS[i], KeyEventType::KEY_DOWN, [view, i]() {
+            g_api->Invoke(view, "console.log('HUD key triggered!');");
+        });
+    }
+}
+
+
+
+// This is your side-car bridge injector
+
+
+void InjectARCBridge(PrismaView view) {
+    // The R"( ... )" syntax allows you to use double-quotes freely inside!
+    const char* jsCode = R"(
+        window.arc_prisma = {
+            onDataReceived: function(rawData) {
+                const data = rawData.split('|');
+                console.log('ARC Bridge: Received data ->', data);
+                window.dispatchEvent(new CustomEvent('arc_update', { detail: data }));
+            }
+        };
+        console.log('ARC Bridge: Injected successfully.');
+    )";
+    
+    g_api->Invoke(view, jsCode, nullptr);
+    g_api->Invoke(view, "console.log('Fired off Bridge');");
+}
+
+
+
 
 static void OnDomReady(PrismaView v)
 {
@@ -20,6 +55,21 @@ static void OnDomReady(PrismaView v)
     // BindUIEvent callbacks fire on the game thread — RE:: access is safe directly.
     // RegisterJSListener callbacks fire on the Ultralight render thread — use AddTask for RE::.
     // window.prisma is already injected by PrismaUI_F4 before this callback fires.
+
+    // This is your "Hook" - it broadcasts the ID to the UI
+    std::string idStr = std::to_string(v);
+    std::string packet = "{\"viewId\": \"" + idStr + "\"}"; // Creates the JSON string
+    g_api->Invoke(v, ("window.dispatchEvent(new CustomEvent('ID_Captured', {detail: " + packet + "}));").c_str());
+    RegisterMyKeys(v);
+    InjectARCBridge(v);
+
+        // Force a delayed ping to verify the connection
+    F4SE::GetTaskInterface()->AddTask([v]() {
+        g_api->Invoke(v, "console.log('Sending test ping to ARC Bridge...');", nullptr);
+        g_api->Invoke(v, "window.arc_prisma.onDataReceived('HELLO|WORLD');", nullptr);
+    });
+
+
 
     g_api->RegisterConsoleCallback(v, [](PrismaView, PRISMA_UI_API::ConsoleMessageLevel lvl, const char* msg) {
         switch (lvl) {
@@ -47,7 +97,7 @@ static void OnDomReady(PrismaView v)
 static void CreateViews()
 {
     if (!g_api || (g_view != 0 && g_api->IsValid(g_view))) return;
-    g_view = g_api->CreateView("PrismaUI-F4-Example/index.html", OnDomReady);
+    g_view = g_api->CreateView("ARCHUD/index.html", OnDomReady);
 }
 
 static void Toggle()
@@ -79,6 +129,8 @@ static void F4SEMessageHandler(F4SE::MessagingInterface::Message* message)
         [[maybe_unused]] auto _ = KeyHandler::GetSingleton()->Register(
             static_cast<uint32_t>(RE::BS_BUTTON_CODE::kF3), KeyEventType::KEY_DOWN, Toggle);
         break;
+
+        
     }
 
     case F4SE::MessagingInterface::kPostLoadGame:
@@ -97,7 +149,7 @@ static void F4SEMessageHandler(F4SE::MessagingInterface::Message* message)
 extern "C" DLLEXPORT bool F4SEAPI F4SEPlugin_Query(const F4SE::QueryInterface* a_f4se, F4SE::PluginInfo* a_info)
 {
     a_info->infoVersion = F4SE::PluginInfo::kVersion;
-    a_info->name        = "PrismaUI-F4-Example-Plugin";
+    a_info->name        = "ARCHUD";
     a_info->version     = 1;
     if (a_f4se->IsEditor()) return false;
     if (a_f4se->RuntimeVersion() < F4SE::RUNTIME_1_10_162) return false;
